@@ -246,6 +246,7 @@ struct SettingsSheet: View {
                         Text("Album color").tag(PadSettings.CardBackground.tinted)
                     }
                     Toggle("Box each word as it's sung", isOn: $settings.cardWordByWord)
+                    CardPreview(state: model.cardPreview)
                 } header: {
                     Text("Lock screen")
                 } footer: {
@@ -282,5 +283,30 @@ struct SettingsSheet: View {
         .onChange(of: settings.perWordColors) { model.refreshCard() }
         .onChange(of: settings.showIcons) { model.refreshCard() }
         .onChange(of: settings.keepScreenOn) { UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn }
+    }
+}
+
+/// The lock-screen card as it looks now, over a stand-in wallpaper.
+struct CardPreview: View {
+    var state: LyricsActivityAttributes.ContentState
+
+    var body: some View {
+        LockScreenLyrics(state: state)
+            .background {
+                switch state.background {
+                case .clear: Color.clear
+                case .glass: Rectangle().fill(.ultraThinMaterial)
+                case .tinted: Color(hex: state.accent, darkenedBy: 0.72).opacity(0.75)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(14)
+            .background(
+                LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.36), Color(red: 0.38, green: 0.2, blue: 0.3)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .listRowInsets(EdgeInsets())
+            .environment(\.colorScheme, .dark)
     }
 }

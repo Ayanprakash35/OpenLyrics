@@ -70,13 +70,15 @@ final class PadModel: ObservableObject {
     func start() async {
         follower.onTrack = { [weak self] track in self?.trackChanged(track) }
         follower.onSample = { [weak self] sample in self?.sampled(sample) }
-        switch await follower.requestAccess() {
-        case .granted:
-            follower.start()
-        case .denied:
-            status = .denied
-        case .undetermined:
-            status = .needsAccess
+        let access = await follower.requestAccess()
+        if access == .granted { follower.start() }
+        // The demo may have started while the permission question was up; leave it running.
+        if !isDemo {
+            switch access {
+            case .granted: break
+            case .denied: status = .denied
+            case .undetermined: status = .needsAccess
+            }
         }
         updateCard()
     }
@@ -267,6 +269,24 @@ final class PadModel: ObservableObject {
     }
 
     private func cardState() -> LyricsActivityAttributes.ContentState { cardContent().state }
+
+    /// What the card shows now, for the preview in Settings; a sample line when nothing plays.
+    var cardPreview: LyricsActivityAttributes.ContentState {
+        let state = cardContent().state
+        guard state.phase != .lyrics else { return state }
+        let colors = settings.colors(accents: accents.isEmpty ? DemoContent.accents : accents)
+        let sample = ["Every", "word", "lights", "up", "the", "moment"]
+        return .init(
+            phase: .lyrics, title: "Word by Word", artist: "OpenLyrics Demo",
+            words: sample.enumerated().map { index, text in
+                let icon = settings.showIcons ? WordIcons.icon(for: text) : nil
+                return .init(text: text, color: colors.resolved(slot: index).lyric.hex, icon: icon?.symbol, iconIsEmoji: icon?.isEmoji ?? false)
+            },
+            sungIndex: settings.cardWordByWord ? 2 : nil, next: "Colors borrowed from the cover",
+            lineStart: .now, lineEnd: .now.addingTimeInterval(4), isPlaying: true, background: settings.cardBackground,
+            accent: colors.resolved(slot: 0).highlight.hex, box: colors.resolved(slot: 2).highlight.hex, boxText: colors.boxedText.hex
+        )
+    }
 
     /// The card's contents now, a key that changes only when they do, and seconds until they next
     /// change while playing.
