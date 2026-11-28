@@ -24,7 +24,7 @@ struct LockScreenLyrics: View {
                 progress
                 if !state.next.isEmpty {
                     Text(state.next)
-                        .font(.system(size: compact ? 13 : 16, weight: .semibold, design: .rounded))
+                        .font(.system(size: compact ? 13 : 17, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }
@@ -35,7 +35,7 @@ struct LockScreenLyrics: View {
                 progress
                 if !state.next.isEmpty {
                     Text(state.next)
-                        .font(.system(size: compact ? 13 : 16, weight: .semibold, design: .rounded))
+                        .font(.system(size: compact ? 13 : 17, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }
@@ -47,15 +47,15 @@ struct LockScreenLyrics: View {
                 status("Play something in Apple Music")
             }
         }
-        .padding(.horizontal, compact ? 4 : 18)
-        .padding(.vertical, compact ? 2 : 14)
+        .padding(.horizontal, compact ? 4 : 20)
+        .padding(.vertical, compact ? 2 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .shadow(color: .black.opacity(state.background == .clear ? 0.5 : 0), radius: 3, y: 1)
     }
 
     /// The current line, each word in its color, the sung one boxed when the card follows words.
     private var line: some View {
-        let size: CGFloat = compact ? 20 : 28
+        let size: CGFloat = compact ? 20 : 32
         return WrappingWords(spacing: size * 0.28, lineSpacing: 2) {
             ForEach(Array(state.words.enumerated()), id: \.offset) { index, word in
                 HStack(spacing: 4) {
