@@ -14,6 +14,15 @@ struct OpenLyricsApp: App {
 
     var body: some Scene {
         WindowGroup {
+            if CommandLine.arguments.contains("-lockScreenMockup") {
+                LockScreenMockup(state: model.cardPreview)
+            } else {
+                screen
+            }
+        }
+    }
+
+    private var screen: some View {
             LyricsScreen(model: model, settings: settings)
                 .preferredColorScheme(.dark)
                 .statusBarHidden()
@@ -22,6 +31,5 @@ struct OpenLyricsApp: App {
                 .onChange(of: scenePhase) {
                     if scenePhase == .active { model.becameActive() }
                 }
-        }
     }
 }
