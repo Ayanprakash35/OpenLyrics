@@ -1,5 +1,7 @@
-import AppKit
 import SwiftUI
+#if canImport(AppKit)
+import AppKit
+#endif
 
 /// An sRGB color with 0...1 components. A plain value (unlike `NSColor`/`CGColor`) so palettes can
 /// be compared and handed between threads.
@@ -14,7 +16,9 @@ struct PaletteColor: Hashable, Sendable, Codable {
         self.blue = min(max(blue, 0), 1)
     }
 
+    #if canImport(AppKit)
     var nsColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
+    #endif
     var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
     var color: Color { Color(.sRGB, red: red, green: green, blue: blue, opacity: 1) }
 

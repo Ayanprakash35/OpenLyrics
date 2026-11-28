@@ -1,0 +1,77 @@
+# The iPad (and iPhone) app. Generate the Xcode project with `xcodegen` in this folder.
+# Shared code (lyrics, styles, effects, colors) comes straight from the Mac app's sources.
+name: OpenLyricsPad
+options:
+  bundleIdPrefix: com.ayanprakash35
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Your free Apple ID's team, set in Local.xcconfig (not committed).
+configFiles:
+  Debug: Local.xcconfig
+  Release: Local.xcconfig
+targets:
+  OpenLyrics:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - ../Sources/OpenLyrics/Lyrics
+      - ../Sources/OpenLyrics/Overlay/Styles
+      - ../Sources/OpenLyrics/Overlay/Scenes
+      - ../Sources/OpenLyrics/Overlay/WordIcons.swift
+      - ../Sources/OpenLyrics/Overlay/WordIconVocabulary.swift
+      - ../Sources/OpenLyrics/Overlay/FramePace.swift
+      - ../Sources/OpenLyrics/Support/ColorExtractor.swift
+      - ../Sources/OpenLyrics/Support/Palette.swift
+      - ../Sources/OpenLyrics/Support/ArtworkLookup.swift
+      - ../Sources/OpenLyrics/NowPlaying/PlaybackClock.swift
+      - ../Sources/OpenLyrics/App/AppInfo.swift
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: OpenLyrics
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppleMusicUsageDescription: OpenLyrics reads which song Apple Music is playing, and where it is, to show its lyrics.
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations~ipad:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
+           UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ayanprakash35.openlyrics
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - target: LyricsActivity
+  LyricsActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: OpenLyrics Lyrics
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ayanprakash35.openlyrics.LyricsActivity
+        TARGETED_DEVICE_FAMILY: "1,2"

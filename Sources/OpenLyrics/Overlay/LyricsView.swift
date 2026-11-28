@@ -218,30 +218,6 @@ struct LyricsOverlayView: View {
     }
 }
 
-/// Puts the effects behind and in front of the lyrics, over an area a little larger than the
-/// words so rain and the like surround them.
-struct SceneLayers: ViewModifier {
-    var events: [SceneEvent]
-    var time: TimeInterval
-    var baseSize: CGFloat
-    var colors: LyricColors
-
-    func body(content: Content) -> some View {
-        if events.isEmpty {
-            content
-        } else {
-            content
-                .background { layer(.behind) }
-                .overlay { layer(.front) }
-        }
-    }
-
-    private func layer(_ layer: SceneView.Layer) -> some View {
-        SceneView(events: events, time: time, baseSize: baseSize, colors: colors, layer: layer)
-            .frame(width: baseSize * SceneConfig.areaWidth, height: baseSize * SceneConfig.areaHeight)
-    }
-}
-
 /// The track name above the lyrics on the lock screen: small, light and see-through, so it doesn't
 /// compete with the words.
 struct TrackCaption: View {

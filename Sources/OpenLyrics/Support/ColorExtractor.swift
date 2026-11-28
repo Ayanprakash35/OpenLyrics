@@ -1,4 +1,6 @@
-import AppKit
+import CoreGraphics
+import Foundation
+import ImageIO
 
 /// Album-art color extraction tuning. Lab values are CIELAB (D65 white): L* runs 0 (black) to 100
 /// (white); chroma is the distance from the gray axis, 0 for neutrals and up to ~130 for the most
@@ -135,10 +137,11 @@ enum ColorExtractor {
         // The decoder autoreleases some of its objects; the pool frees them as this call returns
         // rather than whenever the calling thread (possibly a Swift concurrency one) drains next.
         autoreleasepool {
-            // NSBitmapImageRep decodes every still-image format the system knows (JPEG, PNG, HEIC,
-            // TIFF, GIF's first frame…), lazily: drawing it small in `samples(of:)` lets JPEG
-            // decode at reduced size. A fresh rep per call, so nothing is shared between threads.
-            guard let image = NSBitmapImageRep(data: data)?.cgImage else { return nil }
+            // ImageIO decodes every still-image format the system knows (JPEG, PNG, HEIC, TIFF,
+            // GIF's first frame…), on macOS and iOS alike. A fresh source per call, so nothing is
+            // shared between threads.
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
             return extract(from: image)
         }
     }

@@ -1,4 +1,9 @@
+import Foundation
+#if canImport(AppKit)
 import AppKit
+#else
+import UIKit
+#endif
 
 /// How a word's icon moves while it's on screen.
 enum IconMotion: String, Sendable, CaseIterable {
@@ -86,12 +91,21 @@ enum WordIcons {
         character.unicodeScalars.first.map { (0xAC00...0xD7AF).contains($0.value) } ?? false
     }
 
-    /// The vocabulary, filtered to symbols this macOS has.
+    /// Whether this system has the SF Symbol `name`.
+    private static func hasSymbol(_ name: String) -> Bool {
+        #if canImport(AppKit)
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        #else
+        UIImage(systemName: name) != nil
+        #endif
+    }
+
+    /// The vocabulary, filtered to symbols this system has.
     private static let available: [String: WordIcon] = {
         var result: [String: WordIcon] = [:]
         for (words, glyph, motion) in vocabulary {
             let isEmoji = glyph.unicodeScalars.first.map { !$0.isASCII } ?? false
-            guard isEmoji || NSImage(systemSymbolName: glyph, accessibilityDescription: nil) != nil else { continue }
+            guard isEmoji || hasSymbol(glyph) else { continue }
             for word in words.split(separator: " ") {
                 result[String(word)] = WordIcon(symbol: glyph, motion: motion, isEmoji: isEmoji)
             }
