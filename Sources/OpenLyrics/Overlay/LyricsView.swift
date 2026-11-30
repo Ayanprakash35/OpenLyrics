@@ -50,7 +50,7 @@ struct LyricsOverlayView: View {
     private var frames: some View {
         Group {
             if session.isPlaying, session.hasSyncedLyrics {
-                // 60 fps around word changes, 30 otherwise (see FramePace).
+                // 60 fps around word changes, 20 otherwise; half that with Save Energy (see FramePace).
                 TimelineView(PacedSchedule(pace: pace)) { _ in
                     frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: settings.syncOffset))
                 }
@@ -100,6 +100,7 @@ struct LyricsOverlayView: View {
 
     /// Tells the schedule when the next burst of motion is due.
     private func updatePace(at time: TimeInterval?) {
+        pace.setSavingEnergy(settings.saveEnergy)
         guard let time else { return }
         let starts: [TimeInterval]
         switch settings.style {

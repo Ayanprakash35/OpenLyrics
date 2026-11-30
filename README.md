@@ -149,6 +149,7 @@ and whether lyrics were found.
 | Text Size | Small, Medium, Large, Huge |
 | Show Icons | Icons beside the words that have one |
 | Effects & Easter Eggs | Rain, vehicles, the bridge constellation and song easter eggs |
+| Save Energy | Half the frame rate: a little less smooth, about a third less CPU |
 | Bounce to the Beat | A small swell and hop on each sung word — harder on a line's first word and held notes |
 | React to the Music | Also bounce to the beat of your Mac's sound (asks for System Audio Recording access) |
 
@@ -227,7 +228,7 @@ log stream --level info --predicate 'subsystem == "com.openlyrics.app"'
 4. **Drawing.** A transparent, click-through window per surface hosts SwiftUI views. Each style
    is a pure function from the song's timing and the playback position to every word's place,
    size, tilt and color — so any frame can be computed (and tested) on its own. Frames come at
-   60 fps around word changes and 30 otherwise; nothing draws while hidden or paused.
+   60 fps around word changes and 20 otherwise (half that with Save Energy); nothing draws while hidden or paused.
 5. **The lock screen.** macOS's window server stacks *spaces* by level, and the lock screen sits
    at level 300. OpenLyrics creates a space at level 400 — where notifications show over the lock
    screen — and moves its lock-screen window there.

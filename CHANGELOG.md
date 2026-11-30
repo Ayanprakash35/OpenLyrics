@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 — 2026-11-30
+
+- **Less CPU.** Each word's icon was looked up again on every frame, rebuilding character
+  tables each time; answers are now kept. Words in a single color are drawn as plain text
+  rather than a gradient masked by the letters, and between word changes the overlay draws 20
+  frames a second instead of 30. About a tenth less CPU while lyrics play.
+- **Save Energy** in the menu halves the frame rate (30 frames a second around word changes,
+  15 otherwise): a little less smooth, about a third less CPU.
+
 ## 0.5.1 — 2026-11-20
 
 - **Album colors for black-and-white covers.** Only vivid colors were taken from a cover, so a

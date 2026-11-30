@@ -81,12 +81,7 @@ struct WordChip: View {
     private var boxedText: some View {
         // The glyphs are a mask over a gradient: they're drawn once, and only the gradient's
         // colors change from frame to frame during a transition.
-        label
-            .hidden()
-            .overlay {
-                LinearGradient(colors: [textStart.color, textEnd.color], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .mask(label)
-            }
+        textFill
             .padding(.horizontal, size * 0.12)
             // The box hugs the letters rather than the full line height.
             .padding(.vertical, -size * 0.06)
@@ -108,6 +103,23 @@ struct WordChip: View {
                     .opacity(word.boxed)
                 }
             }
+    }
+
+    /// The word in its color: plain text when the color is solid (every word in its own color,
+    /// outside the box), which is one layer instead of a gradient masked by the glyphs.
+    @ViewBuilder
+    private var textFill: some View {
+        let start = textStart, end = textEnd
+        if start == end {
+            label.foregroundStyle(start.color)
+        } else {
+            label
+                .hidden()
+                .overlay {
+                    LinearGradient(colors: [start.color, end.color], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .mask(label)
+                }
+        }
     }
 
     private var fillMask: some View {

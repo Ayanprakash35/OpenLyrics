@@ -101,6 +101,8 @@ final class Settings: ObservableObject {
     @Published var showIcons: Bool { didSet { defaults.set(showIcons, forKey: Key.showIcons) } }
     /// Rain, cars, flags, the bridge constellation and the songs' easter eggs.
     @Published var funEffects: Bool { didSet { defaults.set(funEffects, forKey: Key.funEffects) } }
+    /// Half the frame rate: a little less smooth, a good deal less CPU.
+    @Published var saveEnergy: Bool { didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) } }
     /// Words and icons bump gently with each sung word.
     @Published var beatBounce: Bool { didSet { defaults.set(beatBounce, forKey: Key.beatBounce) } }
     /// The track's title and artist above the lyrics on the lock screen.
@@ -150,6 +152,7 @@ final class Settings: ObservableObject {
         style = defaults.string(forKey: Key.style).flatMap(Style.init) ?? .stack
         showIcons = defaults.bool(forKey: Key.showIcons)
         funEffects = defaults.bool(forKey: Key.funEffects)
+        saveEnergy = defaults.bool(forKey: Key.saveEnergy)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
         autoColors = defaults.bool(forKey: Key.autoColors)
@@ -212,6 +215,7 @@ final class Settings: ObservableObject {
         static let style = "style"
         static let showIcons = "showIcons"
         static let funEffects = "funEffects"
+        static let saveEnergy = "saveEnergy"
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let autoColors = "autoColors"

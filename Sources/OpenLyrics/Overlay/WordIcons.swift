@@ -1,4 +1,5 @@
 import Foundation
+import os
 #if canImport(AppKit)
 import AppKit
 #else
@@ -41,12 +42,21 @@ enum WordIcons {
     /// Shortest form an ending may be stripped down to, so "uses" never becomes "us".
     static let minimumStemLength = 3
 
+    /// The styles ask for every visible word's icon on every frame, so answers are kept.
     static func icon(for word: String) -> WordIcon? {
-        for candidate in candidates(for: word) {
-            if let icon = available[candidate] { return icon }
+        if let known = cache.withLock({ $0[word] }) { return known }
+        let found = candidates(for: word).lazy.compactMap { available[$0] }.first
+        cache.withLock { cache in
+            if cache.count > 5000 { cache.removeAll() }
+            cache[word] = .some(found)
         }
-        return nil
+        return found
     }
+
+    private static let cache = OSAllocatedUnfairLock<[String: WordIcon?]>(initialState: [:])
+    /// Everything that isn't part of a word: letters and the marks attached to them stay.
+    private static let notWord = CharacterSet.letters.union(.nonBaseCharacters).inverted
+    private static let notWordOrApostrophe = CharacterSet.letters.union(CharacterSet(charactersIn: "'")).inverted
 
     /// How many words have an icon on this Mac (forms such as plurals not counted).
     static var vocabularySize: Int { available.count }
@@ -56,7 +66,7 @@ enum WordIcons {
         let lowered = word.lowercased().replacingOccurrences(of: "’", with: "'")
         // Letters and the marks attached to them (Devanagari vowel signs, accents written as
         // combining characters), so trimming punctuation never cuts a word's last mark off.
-        let base = lowered.trimmingCharacters(in: CharacterSet.letters.union(.nonBaseCharacters).inverted)
+        let base = lowered.trimmingCharacters(in: notWord)
         // A single character is a whole word in scripts written without spaces (愛, 夢), and
         // in Korean (비, 꿈).
         let singleCharacterWord = base.count == 1 && base.first.map { WordTiming.isSpaceless($0) || isHangul($0) } == true
@@ -66,7 +76,7 @@ enum WordIcons {
             if form.count >= minimumStemLength, !forms.contains(form) { forms.append(form) }
         }
         // "dancin'" is "dancing": checked before the apostrophe is trimmed away.
-        let withApostrophe = lowered.trimmingCharacters(in: CharacterSet.letters.union(CharacterSet(charactersIn: "'")).inverted)
+        let withApostrophe = lowered.trimmingCharacters(in: notWordOrApostrophe)
         if withApostrophe.hasSuffix("in'") { add(base + "g") }
         if base.hasSuffix("ies") { add(String(base.dropLast(3)) + "y") }
         if base.hasSuffix("es") { add(String(base.dropLast(2))) }
