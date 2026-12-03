@@ -5,16 +5,19 @@ enum LensConfig {
     /// Seconds the column takes to roll to the next word. Sane range: 0.2–0.5.
     static let rollDuration: TimeInterval = 0.3
     /// Distance between word centers at the middle of the lens. Sane range: 0.8–1.4.
-    static let spacing = 1.08
+    static let spacing = 1.2
     /// How sharply the column curves away, in radians per word: larger shows fewer words, more
-    /// strongly bent. Sane range: 0.25–0.6.
-    static let curvature = 0.5
+    /// strongly bent. Gentle, since the fisheye squeezes the rim too. Sane range: 0.25–0.6.
+    static let curvature = 0.36
     /// Size at the edge of the lens, relative to the middle. Sane range: 0.2–0.5.
-    static let edgeScale = 0.22
+    static let edgeScale = 0.5
     /// Words further than this from the middle aren't drawn.
     static let visibleWords = 3.6
     /// How much words lean back as they roll over the top and bottom, in degrees per radian.
     static let leanDegrees = 38.0
+    /// The fisheye itself. Narrow, so even short words bend: their middle letters swell and the
+    /// ends curl away.
+    static let warp = Warp.fisheye(halfWidth: 3.4, halfHeight: 2.75, zoom: 1.7)
 }
 
 /// The "Lens" style: the whole song's words in one column, as if printed on a drum under a convex

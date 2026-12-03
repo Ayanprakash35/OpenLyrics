@@ -109,9 +109,6 @@ enum Diagnostics {
         // `--gradient` renders the blended style; otherwise each word gets its own color.
         colors.perWord = !CommandLine.arguments.contains("--gradient")
         let stackBase = Settings.TextSize.medium.pointSize * 2.2
-        let lensBase = Settings.TextSize.medium.pointSize * 1.9
-        let entries = LensLayout.entries(in: demoLyrics)
-        let starts = entries.map(\.word.start)
         for time in [1.12, 1.45, 2.3, 3.5, 5.15, 9.3, 10.4, 11.5] {
             let words = StackLayout.words(in: demoLyrics, at: time, icons: true)
             save(KineticWordsView(words: words, colors: colors, baseSize: stackBase, time: time, beat: .none, drift: true),
@@ -133,64 +130,50 @@ enum Diagnostics {
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.colorScheme, .dark)
         save(card, width: 290, height: 140, name: "menu-card")
-        for time in [2.3, 6.2, 13.6] {
-            let words = LensLayout.words(in: entries, starts: starts, at: time, icons: true)
-            save(KineticWordsView(words: words, colors: colors, baseSize: lensBase, time: time, beat: .none, drift: false),
-                 width: 1000, height: 520, name: String(format: "lens-%05.2f", time))
+        /// A moving style at one moment, composed as the overlay does it.
+        func stage(_ style: KineticStyle, _ lyrics: Lyrics, _ script: StyleScript, _ events: [SceneEvent], at time: TimeInterval) -> KineticStageView {
+            KineticStageView(style: style, lyrics: lyrics, script: script, events: events, time: time, icons: true, colors: colors,
+                             baseSize: Settings.TextSize.medium.pointSize * style.sizeFactor, beat: .none)
+        }
+        let demoScript = StyleScript(lyrics: demoLyrics, scenes: .empty)
+        for style in KineticStyle.allCases where style != .stack {
+            for time in [2.3, 6.2, 11.3, 14.2] {
+                save(stage(style, demoLyrics, demoScript, [], at: time), width: 1000, height: 520, name: String(format: "\(style.rawValue)-%05.2f", time))
+            }
         }
         // The effects, on lyrics written to set them off, under a title with an easter egg.
         let script = SceneDirector.script(for: sceneLyrics, track: .init(title: "Viva la Vida", artist: "OpenLyrics Demo"))
-        let constellations = Dictionary(uniqueKeysWithValues: script.events.filter { $0.kind == .constellation }
-            .map { ($0.start, ConstellationLayout.nodes(for: $0, in: sceneLyrics)) })
+        let sceneScript = StyleScript(lyrics: sceneLyrics, scenes: script)
         for time in [2.6, 6.6, 7.4, 10.2, 12.6, 15.4, 18.8, 22.4] {
-            let events = script.active(at: time)
-            let constellation = events.first { $0.kind == .constellation }
-            let takeover = constellation?.envelope(at: time) ?? 0
-            let view = ZStack {
-                KineticWordsView(words: ConstellationLayout.handoff(takeover).words > 0 ? StackLayout.words(in: sceneLyrics, at: time, icons: true) : [],
-                                 colors: colors, baseSize: stackBase, time: time, beat: .none, drift: true)
-                    .opacity(ConstellationLayout.handoff(takeover).words)
-                if let constellation, let stars = constellations[constellation.start] {
-                    ConstellationView(frame: ConstellationLayout.frame(nodes: stars, at: time), colors: colors,
-                                      baseSize: stackBase, time: time, beat: .none)
-                        .frame(width: stackBase * 16, height: stackBase * 6)
-                        .opacity(ConstellationLayout.handoff(takeover).stars)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: stackBase * 3.8)
-            .modifier(SceneLayers(events: events, time: time, baseSize: stackBase, colors: colors))
+            let view = stage(.stack, sceneLyrics, sceneScript, script.active(at: time), at: time)
             save(view, width: 1300, height: 560, name: String(format: "scene-%05.2f", time))
         }
         exit(0)
     }
 
-    /// Runs `--benchmark` and exits, if asked: renders two seconds of the Stack and Lens styles
+    /// Runs `--benchmark` and exits, if asked: renders two seconds of each moving style
     /// offscreen at 60 fps and prints the time per frame, to compare rendering changes.
     @MainActor
     static func runBenchmarkIfRequested() {
         guard CommandLine.arguments.contains("--benchmark") else { return }
         let colors = LyricColors.fromArtwork(accents: demoAccents)
-        let entries = LensLayout.entries(in: demoLyrics)
-        let starts = entries.map(\.word.start)
+        let script = StyleScript(lyrics: demoLyrics, scenes: .empty)
         // "stack + rain" adds the heaviest effect, a whole song of rain.
         let rain = [SceneEvent(kind: .rain, start: 0, end: 60, seed: 7)]
-        for style in ["stack", "lens", "stack + rain"] {
+        let runs = KineticStyle.allCases.map { ($0, $0.title, [SceneEvent]()) } + [(.stack, "Stack + rain", rain)]
+        for (style, name, events) in runs {
             let clock = ContinuousClock()
             let began = clock.now
             let frames = 120
             for frame in 0..<frames {
                 let time = 1.0 + Double(frame) / 60
-                let words = style == "lens"
-                    ? LensLayout.words(in: entries, starts: starts, at: time, icons: true)
-                    : StackLayout.words(in: demoLyrics, at: time, icons: true)
-                let view = KineticWordsView(words: words, colors: colors, baseSize: 75, time: time, beat: .none, drift: style != "lens")
-                    .frame(width: 1200, height: 400)
-                    .modifier(SceneLayers(events: style.hasSuffix("rain") ? rain : [], time: time, baseSize: 75, colors: colors))
+                let view = KineticStageView(style: style, lyrics: demoLyrics, script: script, events: events, time: time,
+                                            icons: true, colors: colors, baseSize: 75, beat: .none)
+                    .frame(width: 1200, height: 500)
                 _ = ImageRenderer(content: view).cgImage
             }
             let perFrame = (clock.now - began) / frames
-            print("\(style): \(perFrame.formatted(.units(allowed: [.milliseconds], fractionalPart: .show(length: 2)))) per frame")
+            print("\(name): \(perFrame.formatted(.units(allowed: [.milliseconds], fractionalPart: .show(length: 2)))) per frame")
         }
         exit(0)
     }

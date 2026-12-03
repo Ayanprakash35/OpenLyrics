@@ -107,6 +107,13 @@ struct LyricColors: Equatable, Sendable {
         var secondary: PaletteColor
         var secondaryEnd: PaletteColor
         var boxedText: PaletteColor
+
+        /// The text gradient's two ends: the lyric gradient, whitening inside the box and dimming
+        /// to the secondary gradient as the word fades.
+        func text(boxed: Double, faded: Double) -> (start: PaletteColor, end: PaletteColor) {
+            (lyric.mixed(with: boxedText, boxed).mixed(with: secondary, faded),
+             lyricEnd.mixed(with: boxedText, boxed * 0.85).mixed(with: secondaryEnd, faded))
+        }
     }
 
     /// The colors for the word in color slot `slot`: a solid set from `variants` when `perWord`

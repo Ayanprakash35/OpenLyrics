@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — 2026-12-03
+
+- **Lens is a real fisheye.** It used to scale and tilt whole words. Now the letters themselves
+  bend: the middle of the sung word swells, its ends and its box curl away, and the neighboring
+  words are squeezed against the rim. It's bigger on screen too, and uses no more CPU.
+- **Four new styles**, in the menu under Style:
+  - **Constellation** — the bridge effect as a style of its own, for the whole song: every word a
+    star joined to the ones before, a new constellation every few lines.
+  - **Globe** — the lyrics printed on a ball that turns to the sung word.
+  - **Wave** — the line on a rippling ribbon.
+  - **Spotlight** — one huge word at a time. The lightest on the CPU.
+- Bridges still turn into a constellation in the other moving styles.
+
 ## 0.5.2 — 2026-11-30
 
 - **Less CPU.** Each word's icon was looked up again on every frame, rebuilding character

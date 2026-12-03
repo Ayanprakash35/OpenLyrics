@@ -140,6 +140,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             switch style {
             case .stack: "square.stack.3d.up"
             case .lens: "circle.circle"
+            case .globe: "globe"
+            case .constellation: "sparkles"
+            case .wave: "water.waves"
+            case .spotlight: "light.max"
             case .lines: "text.alignleft"
             }
         })

@@ -25,15 +25,13 @@ final class LyricsSession: ObservableObject {
     @Published var accents: [PaletteColor] = []
     /// The cover itself, for the menu.
     @Published var artwork: NSImage?
-    /// The lyrics' words in order, for the Lens style, built once per lyrics.
-    private(set) var lensEntries: [LensLayout.Entry] = []
-    private(set) var lensStarts: [TimeInterval] = []
+    /// What the moving styles need, built once per lyrics.
+    private(set) var styleScript = StyleScript.empty
     /// All sung words in order, and which of them begin a line, for the beat bounce.
     private(set) var allWords: [LyricWord] = []
     private(set) var lineStartFlags: [Bool] = []
-    /// The song's effects and easter eggs, and each constellation's stars by its start time.
+    /// The song's effects and easter eggs.
     private(set) var sceneScript = SceneScript.empty
-    private(set) var constellations: [TimeInterval: [ConstellationNode]] = [:]
 
     /// Synced lyrics, a running clock and playback: there is something to follow along with.
     var hasSyncedLyrics: Bool { lyrics?.isSynced == true }
@@ -63,18 +61,10 @@ final class LyricsSession: ObservableObject {
 
     private func setLyrics(_ new: Lyrics?) {
         lyrics = new
-        lensEntries = new.map(LensLayout.entries(in:)) ?? []
-        lensStarts = lensEntries.map(\.word.start)
-        allWords = lensEntries.map(\.word)
-        lineStartFlags = lensEntries.map { $0.index == 0 }
-        let script = new.map { SceneDirector.script(for: $0, track: .init(title: track?.title ?? "", artist: track?.artist ?? "")) } ?? .empty
-        sceneScript = script
-        constellations = [:]
-        if let new {
-            for event in script.events where event.kind == .constellation {
-                constellations[event.start] = ConstellationLayout.nodes(for: event, in: new)
-            }
-        }
+        sceneScript = new.map { SceneDirector.script(for: $0, track: .init(title: track?.title ?? "", artist: track?.artist ?? "")) } ?? .empty
+        styleScript = new.map { StyleScript(lyrics: $0, scenes: sceneScript) } ?? .empty
+        allWords = styleScript.entries.map(\.word)
+        lineStartFlags = styleScript.entries.map { $0.index == 0 }
     }
 
     /// The artwork colors to build lyric colors from: the full accent list once known, else the

@@ -61,18 +61,8 @@ struct WordChip: View {
         .opacity(word.opacity)
     }
 
-    /// The text gradient's two ends: the lyric gradient, whitening inside the box and dimming to
-    /// the secondary gradient as the word fades.
     /// This word's colors: its own when each word gets one, else the shared gradients.
     private var own: LyricColors.Resolved { colors.resolved(slot: word.colorSlot) }
-
-    private var textStart: PaletteColor {
-        own.lyric.mixed(with: own.boxedText, word.boxed).mixed(with: own.secondary, word.faded)
-    }
-
-    private var textEnd: PaletteColor {
-        own.lyricEnd.mixed(with: own.boxedText, word.boxed * 0.85).mixed(with: own.secondaryEnd, word.faded)
-    }
 
     private var label: some View {
         Text(word.text).font(.system(size: size, weight: .bold))
@@ -109,7 +99,7 @@ struct WordChip: View {
     /// outside the box), which is one layer instead of a gradient masked by the glyphs.
     @ViewBuilder
     private var textFill: some View {
-        let start = textStart, end = textEnd
+        let (start, end) = own.text(boxed: word.boxed, faded: word.faded)
         if start == end {
             label.foregroundStyle(start.color)
         } else {

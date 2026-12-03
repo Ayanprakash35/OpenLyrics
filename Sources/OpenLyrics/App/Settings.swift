@@ -47,16 +47,21 @@ final class Settings: ObservableObject {
         case stack
         /// The song's words on a drum under a lens; the sung word closest to the glass.
         case lens
+        /// The lyrics printed on a ball that turns to the sung word.
+        case globe
+        /// Every word a star, joined to the ones before.
+        case constellation
+        /// The line on a rippling ribbon.
+        case wave
+        /// One huge word at a time.
+        case spotlight
         /// One line at a time, filling word by word.
         case lines
 
-        var title: String {
-            switch self {
-            case .stack: "Stack"
-            case .lens: "Lens"
-            case .lines: "Lines"
-            }
-        }
+        /// The moving style this is; nil for Lines.
+        var kinetic: KineticStyle? { KineticStyle(rawValue: rawValue) }
+
+        var title: String { rawValue.capitalized }
     }
 
     /// How the colors spread over the words.

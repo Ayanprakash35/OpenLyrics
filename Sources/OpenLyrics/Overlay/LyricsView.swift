@@ -74,7 +74,7 @@ struct LyricsOverlayView: View {
                     .scaleEffect(1 + 0.018 * beat(at: time).pulse)
                     .modifier(SceneLayers(events: scenes(at: time), time: time ?? 0, baseSize: style.fontSize * 1.9, colors: colors))
             }
-        case .stack, .lens:
+        default:
             kinetic(time: time)
         }
     }
@@ -104,14 +104,14 @@ struct LyricsOverlayView: View {
         guard let time else { return }
         let starts: [TimeInterval]
         switch settings.style {
-        case .lens:
-            starts = session.lensStarts
         case .stack:
             guard let lyrics = session.lyrics, let index = lyrics.lineIndex(at: time) else { return }
             // The line's words, plus the next line's start (the stack clears and pops).
             starts = lyrics.lines[index].words.map(\.start) + (index + 1 < lyrics.lines.count ? [lyrics.lines[index + 1].start] : [])
         case .lines:
             starts = session.lyrics?.lines.map(\.start) ?? []
+        default:
+            starts = session.styleScript.starts
         }
         let now = Date()
         // Vehicles, flags and bursts move across the screen: smooth frames until they're done.
@@ -126,45 +126,16 @@ struct LyricsOverlayView: View {
         pace.setFastWindow(from: now.addingTimeInterval(window.from - time), until: now.addingTimeInterval(window.until - time))
     }
 
-    /// The Stack and Lens styles, under the track name on the lock screen.
+    /// The moving styles, under the track name on the lock screen.
     @ViewBuilder
     private func kinetic(time: TimeInterval?) -> some View {
-        let base = kineticSize
-        let events = scenes(at: time)
-        // A constellation takes over from the word style while it lasts, cross-fading in and out.
-        let constellation = events.first { $0.kind == .constellation }
-        let stars = constellation.flatMap { session.constellations[$0.start] }
-        let takeover = stars == nil ? 0 : (constellation?.envelope(at: time ?? 0) ?? 0)
-        let beat = beat(at: time)
-        let words: [PlacedWord] = {
-            guard let time, let lyrics = session.lyrics, ConstellationLayout.handoff(takeover).words > 0 else { return [] }
-            switch settings.style {
-            case .lens: return LensLayout.words(in: session.lensEntries, starts: session.lensStarts, at: time, icons: settings.showIcons)
-            default: return StackLayout.words(in: lyrics, at: time, icons: settings.showIcons)
+        if let kinetic = settings.style.kinetic {
+            let base = kineticSize
+            VStack(spacing: base * 0.25) {
+                if let caption = shownCaption { TrackCaption(text: caption, size: base) }
+                KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: scenes(at: time),
+                                 time: time, icons: settings.showIcons, colors: colors, baseSize: base, beat: beat(at: time))
             }
-        }()
-        VStack(spacing: base * 0.25) {
-            if let caption = shownCaption { TrackCaption(text: caption, size: base) }
-            ZStack {
-                KineticWordsView(
-                    words: words,
-                    colors: colors,
-                    baseSize: base,
-                    time: time ?? 0,
-                    beat: beat,
-                    drift: settings.style == .stack
-                )
-                .opacity(ConstellationLayout.handoff(takeover).words)
-                if let stars, let time, ConstellationLayout.handoff(takeover).stars > 0 {
-                    ConstellationView(frame: ConstellationLayout.frame(nodes: stars, at: time), colors: colors,
-                                      baseSize: base, time: time, beat: beat)
-                        .frame(width: base * 16, height: base * 6)
-                        .opacity(ConstellationLayout.handoff(takeover).stars)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: base * (settings.style == .lens ? 5.4 : 3.8))
-            .modifier(SceneLayers(events: events, time: time ?? 0, baseSize: base, colors: colors))
         }
     }
 
@@ -176,10 +147,10 @@ struct LyricsOverlayView: View {
 
     private var colors: LyricColors { settings.lyricColors(accents: session.artworkAccents) }
 
-    /// The Stack and Lens styles' base word size: bigger than a line of text, since one word
+    /// The moving styles' base word size: bigger than a line of text, since one word
     /// carries the moment.
     private var kineticSize: CGFloat {
-        settings.textSize.pointSize * (settings.style == .lens ? 1.9 : 2.2) * (surface == .lockScreen ? 1.2 : 1)
+        settings.textSize.pointSize * (settings.style.kinetic?.sizeFactor ?? 1) * (surface == .lockScreen ? 1.2 : 1)
     }
 
     private var style: LyricsStyle {
