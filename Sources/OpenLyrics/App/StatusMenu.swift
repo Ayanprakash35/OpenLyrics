@@ -146,9 +146,17 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             menu.addItem(hint)
         }
         for style in settings.pinnedStyles {
-            menu.addItem(ActionItem(style.title, symbol: Self.symbol(for: style), checked: settings.style == style) { [weak self] in
+            menu.addItem(ActionItem(style.title, symbol: Self.symbol(for: style), checked: !settings.mixEnabled && settings.style == style) { [weak self] in
                 self?.settings.style = style
+                self?.settings.mixEnabled = false
             })
+        }
+        let mixItem = toggle(settings.mixStyles.count > 1 ? "Mix \(settings.mixStyles.count) Styles" : "Mix Styles (pick them in the window)",
+                             symbol: "shuffle", \.mixEnabled)
+        mixItem.isEnabled = settings.mixStyles.count > 1
+        menu.addItem(mixItem)
+        if settings.mixEnabled {
+            menu.addItem(choice("Switch", symbol: "timer", Settings.MixInterval.allCases, \.mixEvery, title: \.title))
         }
         menu.addItem(ActionItem("All Styles…", symbol: "square.grid.2x2") { [weak self] in self?.openWindow() })
         menu.addItem(.separator())

@@ -31,7 +31,7 @@ struct ChatMessage: Sendable, Identifiable {
     var typingFrom: TimeInterval?
     /// Which screen of the conversation it's on; a new screen clears the thread.
     var page = 0
-    /// For Native Design Money: the amount, in whole currency units.
+    /// For Wallet: the amount, in whole currency units.
     var amount = 0
 
     var text: String { line.text }

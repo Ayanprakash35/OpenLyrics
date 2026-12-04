@@ -8,17 +8,23 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
     case globe, wave, spotlight
 
     enum Category: String, CaseIterable, Sendable {
-        case kinetic = "Kinetic type"
-        case scenes = "Motion scenes"
-        case native = "Native Design"
-        case more = "More styles"
+        case kinetic = "Kinetic"
+        case scenes = "Scenes"
+        case screens = "Screens"
 
         var summary: String {
             switch self {
-            case .kinetic: "The words themselves move."
-            case .scenes: "The words draw a picture as they go."
-            case .native: "The song as screens on a phone."
-            case .more: "OpenLyrics' own."
+            case .kinetic: "Words that move."
+            case .scenes: "Words that draw."
+            case .screens: "Words on a phone."
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .kinetic: "textformat.size"
+            case .scenes: "scribble.variable"
+            case .screens: "iphone"
             }
         }
     }
@@ -30,47 +36,46 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .stack: "Ship"
+        case .stack: "Stack"
         case .lens: "Fisheye"
-        case .visual: "Visual"
-        case .fisheyeVisual: "Fisheye Visual"
-        case .codestyle: "Codestyle"
-        case .codestyleVisual: "Codestyle Visual"
-        case .imessage: "Native Design"
-        case .money: "Native Design Money"
-        case .map: "Native Design Map"
-        case .notifications: "Native Design Notifications"
+        case .visual: "Icon Stack"
+        case .fisheyeVisual: "Fisheye Icons"
+        case .codestyle: "Code"
+        case .codestyleVisual: "Code Icons"
+        case .imessage: "Messages"
+        case .money: "Wallet"
+        case .map: "Map Walk"
+        case .notifications: "Notifications"
         default: rawValue.capitalized
         }
     }
 
     var summary: String {
         switch self {
-        case .stack: "Words land one by one on a wall that drifts in 3D."
-        case .lens: "A tight stack of three words, bulging through a lens."
-        case .visual: "A centred stack, with an icon for every word that has one."
-        case .fisheyeVisual: "Fisheye, with icons beside the words that have one."
-        case .codestyle: "The lyric typed out as code, under a blinking red cursor."
-        case .codestyleVisual: "Codestyle, with icons beside the words that have one."
-        case .branches: "A line draws itself, and each word lights a node on it."
-        case .web: "Each line spun into a spider's web, a strand for every word."
-        case .constellation: "Each line traced as a constellation, star by star."
-        case .imessage: "The song as a message thread, a bubble for every line."
-        case .money: "The song as a run of payments, one for every line."
-        case .map: "A walk across San Francisco, with a pin for every line."
-        case .notifications: "Lines arrive as lock-screen notifications, stacks and widgets."
-        case .globe: "The whole song printed on a ball that turns to the sung word."
-        case .wave: "The line on a rippling ribbon."
-        case .spotlight: "One huge word at a time."
+        case .stack: "Each sung word drops onto a tilted pile that sways in 3D."
+        case .lens: "Three words under a magnifier: the sung one swells, its neighbours curl away."
+        case .visual: "A straight stack of words, each with its own little picture."
+        case .fisheyeVisual: "The magnifier, with pictures beside the words."
+        case .codestyle: "Lines typed into an editor, syntax colours and all, with a red caret."
+        case .codestyleVisual: "The editor, with pictures dropped in beside the words."
+        case .branches: "A path grows across the screen, lighting a dot for every word."
+        case .web: "Each line strings itself into a web, one thread per word."
+        case .constellation: "Each line becomes a little star map, word by word."
+        case .imessage: "A chat thread: their lines type in grey, yours send in blue."
+        case .money: "Every line a payment, with a balance that rises and falls."
+        case .map: "A stroll through San Francisco, dropping a pin for each line."
+        case .notifications: "Lines pile up as alerts from different apps, with a widget now and then."
+        case .globe: "The whole song wrapped round a ball that turns to the sung word."
+        case .wave: "The line rides a slow ripple."
+        case .spotlight: "One giant word at a time."
         }
     }
 
     var category: Category {
         switch self {
-        case .stack, .lens, .visual, .fisheyeVisual: .kinetic
+        case .stack, .lens, .visual, .fisheyeVisual, .globe, .wave, .spotlight: .kinetic
         case .codestyle, .codestyleVisual, .branches, .web, .constellation: .scenes
-        case .imessage, .money, .map, .notifications: .native
-        case .globe, .wave, .spotlight: .more
+        case .imessage, .money, .map, .notifications: .screens
         }
     }
 
@@ -83,7 +88,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The phone-screen styles keep Apple's own colors and typeface.
-    var ownsLook: Bool { category == .native }
+    var ownsLook: Bool { category == .screens }
 
     /// Base word size, relative to the Text Size setting.
     var sizeFactor: CGFloat {
@@ -196,7 +201,7 @@ struct KineticStageView: View {
     var beat: Beat
 
     var body: some View {
-        let bridge = style.category != .kinetic && style.category != .more ? nil : events.first { $0.kind == .constellation }
+        let bridge = style.category != .kinetic ? nil : events.first { $0.kind == .constellation }
         let stars = bridge.flatMap { script.bridges[$0.start] }
         // A slow hand-over each way, the stars zooming past as they go.
         let takeover = stars == nil ? 0 : (bridge?.envelope(at: time ?? 0, ramp: 1) ?? 0)

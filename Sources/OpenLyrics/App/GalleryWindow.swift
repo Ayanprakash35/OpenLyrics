@@ -1,13 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// OpenLyrics' window: every style playing on a built-in track, the four settings panels along the
-/// top, and a status dot for each player. While it's open, OpenLyrics shows in the Dock.
+/// OpenLyrics' window: the styles in their three groups, the selected one (or the mix) playing on a
+/// built-in track, and the settings. While it's open, OpenLyrics shows in the Dock.
 @MainActor
 final class GalleryWindowController: NSWindowController, NSWindowDelegate {
     init(coordinator: LyricsCoordinator) {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
+            contentRect: NSRect(x: 0, y: 0, width: 1220, height: 780),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
@@ -15,7 +15,7 @@ final class GalleryWindowController: NSWindowController, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
-        window.minSize = NSSize(width: 900, height: 640)
+        window.minSize = NSSize(width: 1000, height: 640)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = NSHostingView(rootView: GalleryView(coordinator: coordinator, settings: coordinator.settings, session: coordinator.session))
@@ -41,32 +41,34 @@ final class GalleryWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
-/// A style as the window lists it: one of the moving styles, or Lines.
-private extension Settings.Style {
-    var category: String { kinetic?.category.rawValue ?? KineticStyle.Category.more.rawValue }
-    var summary: String { kinetic?.summary ?? "The classic look: a line fills word by word, with the next line underneath." }
-
-    var tile: [Color] {
-        switch kinetic?.category {
-        case .kinetic: [Color(red: 0.16, green: 0.32, blue: 0.62), Color(red: 0.92, green: 0.55, blue: 0.4)]
-        case .scenes: [Color(red: 0.24, green: 0.14, blue: 0.4), Color(red: 0.85, green: 0.3, blue: 0.38)]
-        case .native: [Color(red: 0.1, green: 0.4, blue: 0.9), Color(red: 0.4, green: 0.82, blue: 0.95)]
-        default: [Color(red: 0.1, green: 0.45, blue: 0.42), Color(red: 0.85, green: 0.78, blue: 0.4)]
+/// The window's look for each group.
+private extension KineticStyle.Category {
+    var tint: [Color] {
+        switch self {
+        case .kinetic: [Color(red: 0.98, green: 0.55, blue: 0.35), Color(red: 0.86, green: 0.27, blue: 0.47)]
+        case .scenes: [Color(red: 0.36, green: 0.84, blue: 0.66), Color(red: 0.16, green: 0.5, blue: 0.82)]
+        case .screens: [Color(red: 0.42, green: 0.62, blue: 1), Color(red: 0.55, green: 0.36, blue: 0.95)]
         }
     }
 }
 
-/// The window's contents.
+/// The window's contents: the styles down the left in their three groups, the selected one playing
+/// in the middle, and the settings on the right.
 struct GalleryView: View {
     let coordinator: LyricsCoordinator
     @ObservedObject var settings: Settings
     @ObservedObject var session: LyricsSession
-    @State private var previewing: Settings.Style
-    @State private var panel: Panel?
+    @State private var selection: Selection
+    @State private var tab: Tab = .look
     @State private var playerPanel: NowPlayingMonitor.Player?
 
-    enum Panel: String, CaseIterable, Identifiable {
-        case size = "Size", font = "Font", lockScreen = "Lock Screen", aesthetics = "Aesthetics"
+    enum Selection: Hashable {
+        case style(Settings.Style)
+        case mix
+    }
+
+    enum Tab: String, CaseIterable, Identifiable {
+        case look = "Look", screen = "Screen", lyrics = "Lyrics"
         var id: String { rawValue }
     }
 
@@ -74,243 +76,381 @@ struct GalleryView: View {
         self.coordinator = coordinator
         self.settings = settings
         self.session = session
-        _previewing = State(initialValue: settings.style)
+        _selection = State(initialValue: settings.mixEnabled ? .mix : .style(settings.style))
     }
-
-    private let styles = Settings.Style.allCases
 
     var body: some View {
-        VStack(spacing: 0) {
-            stage
-            allStyles
+        HStack(spacing: 0) {
+            sidebar.frame(width: 248)
+            Divider()
+            VStack(spacing: 0) {
+                nowPlaying
+                Divider()
+                stage
+            }
+            .frame(maxWidth: .infinity)
+            Divider()
+            inspector.frame(width: 300)
         }
-        .background(background)
+        .background(Color(white: 0.09))
         .environment(\.colorScheme, .dark)
-        .frame(minWidth: 900, minHeight: 640)
+        .frame(minWidth: 1000, minHeight: 640)
     }
 
-    private var background: some View {
-        LinearGradient(colors: [Color(red: 0.06, green: 0.09, blue: 0.2), Color(red: 0.03, green: 0.03, blue: 0.06)],
-                       startPoint: .top, endPoint: .bottom)
-            .overlay(RadialGradient(colors: [Color(red: 0.25, green: 0.35, blue: 0.7).opacity(0.35), .clear],
-                                    center: .init(x: 0.5, y: 0.35), startRadius: 10, endRadius: 600))
-            .ignoresSafeArea()
-    }
+    // MARK: - Sidebar
 
-    // MARK: - The stage
-
-    private var stage: some View {
-        ZStack {
-            GalleryPreview(style: previewing, settings: settings, accents: session.artworkAccents)
-                .padding(.top, 70)
-                .padding(.bottom, 150)
-                .padding(.horizontal, 90)
-            HStack {
-                arrow("chevron.left", by: -1)
-                Spacer()
-                arrow("chevron.right", by: 1)
-            }
-            .padding(.horizontal, 22)
-            VStack {
-                topBar
-                Spacer()
-                details
-            }
-            .padding(.horizontal, 26)
-            .padding(.vertical, 14)
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    private var topBar: some View {
-        HStack {
-            Spacer().frame(width: 70)
-            Spacer()
-            HStack(spacing: 2) {
-                ForEach(Panel.allCases) { item in
-                    Button(item.rawValue) { panel = item }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 13, weight: .medium))
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Capsule().fill(panel == item ? Color.white.opacity(0.16) : .clear))
-                        .popover(isPresented: Binding(get: { panel == item }, set: { if !$0 { panel = nil } }), arrowEdge: .bottom) {
-                            panelView(item).frame(width: 300).padding(16)
+    private var sidebar: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    Image(systemName: "quote.bubble.fill").font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(LinearGradient(colors: KineticStyle.Category.kinetic.tint, startPoint: .top, endPoint: .bottom))
+                    Text("OpenLyrics").font(.system(size: 15, weight: .bold, design: .rounded))
+                    Spacer()
+                    Text(AppInfo.version).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                .padding(.top, 34)
+                mixRow
+                ForEach(KineticStyle.Category.allCases, id: \.self) { category in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Image(systemName: category.symbol)
+                            Text(category.rawValue.uppercased()).tracking(0.8)
+                            Spacer()
+                            Text(category.summary).textCase(nil).foregroundStyle(.tertiary)
                         }
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 4)
+                        ForEach(Settings.Style.allCases.filter { $0.category == category }, id: \.self) { style in
+                            row(style)
+                        }
+                    }
                 }
             }
-            .padding(4)
-            .background(Capsule().fill(.white.opacity(0.08)).overlay(Capsule().strokeBorder(.white.opacity(0.12))))
+            .padding(.horizontal, 12)
+            .padding(.bottom, 16)
+        }
+        .background(Color(white: 0.12))
+    }
+
+    private var mixRow: some View {
+        Button { selection = .mix } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "shuffle")
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(LinearGradient(colors: [.pink, .orange, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Mix").font(.system(size: 13, weight: .semibold))
+                    Text(settings.mixEnabled ? "\(settings.mixStyles.count) styles, \(settings.mixEvery.title.lowercased())" : "Off")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("", isOn: $settings.mixEnabled).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(selection == .mix ? Color.white.opacity(0.1) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func row(_ style: Settings.Style) -> some View {
+        let inMix = settings.mixStyles.contains(style)
+        return Button { selection = .style(style) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: StatusMenuController.symbol(for: style))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(LinearGradient(colors: style.category.tint, startPoint: .topLeading, endPoint: .bottomTrailing)))
+                Text(style.title).font(.system(size: 12.5)).lineLimit(1)
+                Spacer(minLength: 4)
+                if !settings.mixEnabled, settings.style == style {
+                    Text("ON").font(.system(size: 9, weight: .bold)).padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(Capsule().fill(Color.green.opacity(0.8)))
+                }
+                if settings.mixEnabled {
+                    Button { toggleMix(style) } label: {
+                        Image(systemName: inMix ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(inMix ? Color.pink : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(inMix ? "Take out of the mix" : "Add to the mix")
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selection == .style(style) ? Color.white.opacity(0.1) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func toggleMix(_ style: Settings.Style) {
+        if let index = settings.mixStyles.firstIndex(of: style) {
+            settings.mixStyles.remove(at: index)
+        } else {
+            settings.mixStyles.append(style)
+        }
+    }
+
+    // MARK: - Now playing
+
+    private var nowPlaying: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let artwork = session.artwork {
+                    Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    LinearGradient(colors: KineticStyle.Category.screens.tint, startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay(Image(systemName: "music.note").foregroundStyle(.white))
+                }
+            }
+            .frame(width: 38, height: 38)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.track?.title ?? "Nothing playing").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(session.track.map { "\($0.artist) · \(lyricsLine)" } ?? "Play something in Music or Spotify")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer()
             playerDots
         }
+        .padding(.horizontal, 18)
+        .padding(.top, 30)
+        .padding(.bottom, 12)
     }
 
-    private var details: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(previewing.category).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                Text(previewing.title).font(.system(size: 44, weight: .semibold, design: .serif))
-                Text(previewing.summary).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)).frame(maxWidth: 420, alignment: .leading)
-                HStack(spacing: 10) {
-                    Button {
-                        settings.style = previewing
-                    } label: {
-                        Label(settings.style == previewing ? "Selected" : "Select", systemImage: settings.style == previewing ? "checkmark" : "")
-                            .labelStyle(.titleOnly)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 22).padding(.vertical, 9)
-                            .background(Capsule().fill(.white))
+    // MARK: - Stage
+
+    private var stage: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(LinearGradient(colors: wallpaper, startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(RadialGradient(colors: [.black.opacity(0), .black.opacity(0.55)], center: .center, startRadius: 80, endRadius: 520))
+                // A lock screen's clock, so the preview reads as the place the lyrics go.
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    VStack(spacing: 0) {
+                        Text(context.date, format: .dateTime.weekday(.wide).month().day()).font(.system(size: 13, weight: .semibold))
+                        Text(context.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        if let index = settings.pinnedStyles.firstIndex(of: previewing) {
-                            settings.pinnedStyles.remove(at: index)
-                        } else {
-                            settings.pinnedStyles.append(previewing)
-                        }
-                    } label: {
-                        Image(systemName: settings.pinnedStyles.contains(previewing) ? "pin.fill" : "pin")
-                            .font(.system(size: 14, weight: .semibold))
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(.white.opacity(settings.pinnedStyles.contains(previewing) ? 0.3 : 0.12)))
-                    }
-                    .buttonStyle(.plain)
-                    .help(settings.pinnedStyles.contains(previewing) ? "Unpin from the menu bar" : "Pin to the menu bar")
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(.top, 16)
                 }
-                .padding(.top, 6)
+                GalleryPreview(style: previewStyle, mix: selection == .mix ? settings.mixStyles : nil, mixEvery: settings.mixEvery,
+                               settings: settings, accents: session.artworkAccents)
+                    .padding(.top, 100)
+                    .padding([.horizontal, .bottom], 24)
             }
-            Spacer()
-            HStack(spacing: 6) {
-                ForEach(styles, id: \.self) { style in
-                    Circle().fill(.white.opacity(style == previewing ? 0.9 : 0.25)).frame(width: 6, height: 6)
-                }
-            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.1)))
+            details
         }
+        .padding(20)
     }
 
-    private func arrow(_ symbol: String, by step: Int) -> some View {
-        Button {
-            let index = styles.firstIndex(of: previewing) ?? 0
-            previewing = styles[(index + step + styles.count) % styles.count]
-        } label: {
-            Image(systemName: symbol).font(.system(size: 26, weight: .light)).foregroundStyle(.white.opacity(0.7))
-                .frame(width: 44, height: 80).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private var previewStyle: Settings.Style {
+        if case .style(let style) = selection { return style }
+        return settings.mixStyles.first ?? settings.style
     }
 
-    // MARK: - All styles
-
-    private var allStyles: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("All styles").font(.system(size: 15, weight: .semibold)).padding(.leading, 26)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(styles, id: \.self) { style in tile(style) }
-                }
-                .padding(.horizontal, 26)
-            }
+    private var wallpaper: [Color] {
+        switch selection {
+        case .mix: [Color(red: 0.32, green: 0.12, blue: 0.3), Color(red: 0.08, green: 0.2, blue: 0.3)]
+        case .style(let style): style.category.tint.map { $0.opacity(0.45) } + [Color(white: 0.05)]
         }
-        .padding(.vertical, 16)
-        .background(.black.opacity(0.35))
     }
-
-    private func tile(_ style: Settings.Style) -> some View {
-        Button { previewing = style } label: {
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(LinearGradient(colors: style.tile, startPoint: .topLeading, endPoint: .bottomTrailing))
-                Text(style.title).font(.system(size: 13, weight: .semibold)).padding(10)
-                HStack(spacing: 4) {
-                    if settings.style == style { Image(systemName: "checkmark.circle.fill") }
-                    if settings.pinnedStyles.contains(style) { Image(systemName: "pin.fill") }
-                }
-                .font(.system(size: 11))
-                .padding(8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-            }
-            .frame(width: 150, height: 86)
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(style == previewing ? 0.9 : 0), lineWidth: 2))
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Panels
 
     @ViewBuilder
-    private func panelView(_ panel: Panel) -> some View {
-        switch panel {
-        case .size:
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Size").font(.headline)
-                Slider(value: $settings.sizeScale, in: 0.6...1.6)
-                Picker("Text Size", selection: $settings.textSize) {
-                    ForEach(Settings.TextSize.allCases, id: \.self) { Text($0.title).tag($0) }
+    private var details: some View {
+        switch selection {
+        case .style(let style):
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text(style.title).font(.system(size: 22, weight: .bold, design: .rounded))
+                        Text(style.category.rawValue).font(.system(size: 11, weight: .semibold))
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Capsule().fill(LinearGradient(colors: style.category.tint, startPoint: .leading, endPoint: .trailing).opacity(0.35)))
+                    }
+                    Text(style.kinetic?.summary ?? "The plain one: a line fills in word by word, the next waiting underneath.")
+                        .font(.system(size: 12.5)).foregroundStyle(.secondary)
                 }
-                .pickerStyle(.segmented)
-                Button("Reset") {
-                    settings.sizeScale = 1
-                    settings.textSize = .medium
+                Spacer()
+                Button(settings.mixEnabled ? "Use Alone" : settings.style == style ? "In Use" : "Use Style") {
+                    settings.style = style
+                    settings.mixEnabled = false
                 }
+                .buttonStyle(.borderedProminent)
+                .disabled(!settings.mixEnabled && settings.style == style)
+                Toggle(isOn: Binding(get: { settings.mixStyles.contains(style) }, set: { _ in toggleMix(style) })) {
+                    Label("Mix", systemImage: "shuffle")
+                }
+                .toggleStyle(.button)
+                Toggle(isOn: Binding(get: { settings.pinnedStyles.contains(style) }, set: { pin in
+                    if pin { settings.pinnedStyles.append(style) } else { settings.pinnedStyles.removeAll { $0 == style } }
+                })) {
+                    Image(systemName: "pin")
+                }
+                .toggleStyle(.button)
+                .help("Show in the menu bar menu")
             }
-        case .font:
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Font").font(.headline).padding(.bottom, 6)
-                ForEach(LyricFont.allCases) { font in
-                    Button {
-                        settings.font = font
-                    } label: {
-                        HStack {
-                            Text(font.title).font(font.font(size: 17))
-                            Spacer()
-                            if settings.font == font { Image(systemName: "checkmark") }
+        case .mix:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Mix").font(.system(size: 22, weight: .bold, design: .rounded))
+                    Spacer()
+                    Picker("", selection: $settings.mixEvery) {
+                        ForEach(Settings.MixInterval.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(width: 140)
+                    Toggle("Shuffle", isOn: $settings.mixShuffle).toggleStyle(.checkbox)
+                    Toggle("On", isOn: $settings.mixEnabled).toggleStyle(.switch)
+                }
+                Text(settings.mixStyles.count < 2 ? "Pick two or more styles with the circles in the list." : "Switches between these, \(settings.mixEvery.title.lowercased()):")
+                    .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(settings.mixStyles, id: \.self) { style in
+                            HStack(spacing: 5) {
+                                Text(style.title)
+                                Button { toggleMix(style) } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+                            }
+                            .font(.system(size: 11.5, weight: .medium))
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(Capsule().fill(LinearGradient(colors: style.category.tint, startPoint: .leading, endPoint: .trailing).opacity(0.4)))
                         }
-                        .padding(.vertical, 5).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                Text("The phone-screen styles always use Apple's own typeface.").font(.caption).foregroundStyle(.secondary).padding(.top, 6)
-            }
-        case .lockScreen:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Lock Screen").font(.headline)
-                Toggle("Lyrics on the lock screen", isOn: $settings.showOnLockScreen).disabled(!coordinator.lockScreenAvailable)
-                Toggle("Show lyrics while unlocked", isOn: $settings.showOnDesktop)
-                Toggle("Keep the screen awake", isOn: $settings.keepAwakeWhenLocked)
-                Toggle("Track name on the lock screen", isOn: $settings.showTrackName)
-                Picker("On the desktop", selection: $settings.position) {
-                    ForEach(Settings.Position.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Picker("Display", selection: $settings.displayID) {
-                    Text("Main display").tag(UInt32(0))
-                    ForEach(NSScreen.screens, id: \.self) { screen in
-                        Text(screen.localizedName).tag(screen.displayID ?? 0)
                     }
                 }
             }
-            .toggleStyle(.switch)
-        case .aesthetics:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Aesthetics").font(.headline)
-                Toggle("Match the album cover", isOn: $settings.autoColors)
-                Picker("Colors", selection: $settings.colorStyle) {
-                    ForEach(Settings.ColorStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                SwiftUI.ColorPicker("Lyric text", selection: colorBinding(.lyric), supportsOpacity: false)
-                SwiftUI.ColorPicker("Highlight", selection: colorBinding(.highlight), supportsOpacity: false)
-                SwiftUI.ColorPicker("Secondary text", selection: colorBinding(.secondary), supportsOpacity: false)
-                Divider()
-                Toggle("Icons", isOn: $settings.showIcons)
-                Toggle("Effects and easter eggs", isOn: $settings.funEffects)
-                Toggle("Bounce to the beat", isOn: $settings.beatBounce)
-                Toggle("React to the music", isOn: Binding(get: { settings.reactToMusic }, set: { on in
-                    if on { coordinator.enableMusicReactions() } else { settings.reactToMusic = false }
-                }))
-                Toggle("Save energy", isOn: $settings.saveEnergy)
-                Text("The phone-screen styles always use Apple's own colors.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Inspector
+
+    private var inspector: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $tab) {
+                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
             }
-            .toggleStyle(.switch)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 14)
+            .padding(.top, 34)
+            .padding(.bottom, 6)
+            Form {
+                switch tab {
+                case .look: lookTab
+                case .screen: screenTab
+                case .lyrics: lyricsTab
+                }
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+        }
+        .background(Color(white: 0.12))
+    }
+
+    @ViewBuilder
+    private var lookTab: some View {
+        Section("Type") {
+            Picker("Font", selection: $settings.font) {
+                ForEach(LyricFont.allCases) { Text($0.title).font($0.font(size: 13)).tag($0) }
+            }
+            Picker("Size", selection: $settings.textSize) {
+                ForEach(Settings.TextSize.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            HStack {
+                Slider(value: $settings.sizeScale, in: 0.6...1.6) { Text("Scale") }
+                Button("Reset") { settings.sizeScale = 1 }.controlSize(.small)
+            }
+        }
+        Section {
+            Toggle("Match the album cover", isOn: $settings.autoColors)
+            Picker("Colors", selection: $settings.colorStyle) {
+                ForEach(Settings.ColorStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            SwiftUI.ColorPicker("Lyric text", selection: colorBinding(.lyric), supportsOpacity: false)
+            SwiftUI.ColorPicker("Highlight", selection: colorBinding(.highlight), supportsOpacity: false)
+            SwiftUI.ColorPicker("Secondary text", selection: colorBinding(.secondary), supportsOpacity: false)
+        } header: {
+            Text("Color")
+        } footer: {
+            Text("Screens keep Apple's own colors and typeface.").font(.caption).foregroundStyle(.secondary)
+        }
+        Section("Motion") {
+            Toggle("Icons", isOn: $settings.showIcons)
+            Toggle("Effects and easter eggs", isOn: $settings.funEffects)
+            Toggle("Bounce to the beat", isOn: $settings.beatBounce)
+            Toggle("React to the music", isOn: Binding(get: { settings.reactToMusic }, set: { on in
+                if on { coordinator.enableMusicReactions() } else { settings.reactToMusic = false }
+            }))
+            Toggle("Save energy", isOn: $settings.saveEnergy)
+        }
+    }
+
+    @ViewBuilder
+    private var screenTab: some View {
+        Section("Lock screen") {
+            Toggle("Lyrics on the lock screen", isOn: $settings.showOnLockScreen).disabled(!coordinator.lockScreenAvailable)
+            Toggle("Track name above them", isOn: $settings.showTrackName)
+            Toggle("Keep the screen awake", isOn: $settings.keepAwakeWhenLocked)
+        }
+        Section("Desktop") {
+            Toggle("Show lyrics while unlocked", isOn: $settings.showOnDesktop)
+            Picker("Position", selection: $settings.position) {
+                ForEach(Settings.Position.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Picker("Display", selection: $settings.displayID) {
+                Text("Main display").tag(UInt32(0))
+                ForEach(NSScreen.screens, id: \.self) { screen in
+                    Text(screen.localizedName).tag(screen.displayID ?? 0)
+                }
+            }
+        }
+        Section {
+            Button("Preview on the lock screen") { coordinator.previewLockScreen() }
+                .disabled(!coordinator.lockScreenAvailable || !session.hasSyncedLyrics)
+        }
+    }
+
+    @ViewBuilder
+    private var lyricsTab: some View {
+        Section("Timing") {
+            Stepper(value: Binding(get: { settings.syncOffset }, set: { settings.syncOffset = $0 }), in: Settings.offsetRange, step: Settings.offsetStep) {
+                Text(settings.syncOffset == 0 ? "In sync" : settings.syncOffset > 0 ? String(format: "%.2f s sooner", settings.syncOffset) : String(format: "%.2f s later", -settings.syncOffset))
+            }
+            Button("Reload lyrics") { coordinator.reloadLyrics(bypassCache: true) }.disabled(session.track == nil)
+        }
+        Section("Sources") {
+            ForEach(LyricsProviderID.allCases, id: \.self) { source in
+                Toggle(source.displayName, isOn: setBinding(source, \.providers))
+            }
+        }
+        Section("Players") {
+            ForEach(NowPlayingMonitor.Player.allCases, id: \.self) { player in
+                Toggle(player.displayName, isOn: setBinding(player, \.players))
+            }
+        }
+        Section {
+            Toggle("Open at login", isOn: Binding(get: { LaunchAtLogin.state == .enabled }, set: { LaunchAtLogin.setEnabled($0) }))
+            Button("Clear the lyrics cache") { coordinator.clearLyricsCache() }
+        }
+    }
+
+    private func setBinding<Value: Hashable>(_ value: Value, _ keyPath: ReferenceWritableKeyPath<Settings, Set<Value>>) -> Binding<Bool> {
+        Binding {
+            settings[keyPath: keyPath].contains(value)
+        } set: { on in
+            if on { settings[keyPath: keyPath].insert(value) } else { settings[keyPath: keyPath].remove(value) }
         }
     }
 
@@ -332,15 +472,13 @@ struct GalleryView: View {
                 ForEach(NowPlayingMonitor.Player.allCases, id: \.self) { player in
                     Button { playerPanel = player } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: player == .music ? "music.note" : "dot.radiowaves.left.and.right")
-                                .font(.system(size: 12, weight: .semibold))
                             Circle().fill(state(of: player).color).frame(width: 7, height: 7)
+                            Text(player.displayName).font(.system(size: 11.5, weight: .medium))
                         }
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                        .background(Capsule().fill(.white.opacity(0.08)).overlay(Capsule().strokeBorder(.white.opacity(0.12))))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Capsule().fill(.white.opacity(0.07)))
                     }
                     .buttonStyle(.plain)
-                    .help(player.displayName)
                     .popover(isPresented: Binding(get: { playerPanel == player }, set: { if !$0 { playerPanel = nil } }), arrowEdge: .bottom) {
                         checklist(player).frame(width: 300).padding(16)
                     }
@@ -361,8 +499,7 @@ struct GalleryView: View {
         let running = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundle }
         var denied = false
         if case .notAuthorized(let blocked) = coordinator.nowPlaying, blocked == player { denied = true }
-        let playing = session.track?.player == player ? session.track : nil
-        return PlayerState(running: running, denied: denied, playing: playing)
+        return PlayerState(running: running, denied: denied, playing: session.track?.player == player ? session.track : nil)
     }
 
     private func checklist(_ player: NowPlayingMonitor.Player) -> some View {
@@ -378,25 +515,16 @@ struct GalleryView: View {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
                 }
             }
-            Divider()
-            HStack {
-                Text("Timing").font(.subheadline)
-                Spacer()
-                Button("Earlier") { settings.nudgeOffset(by: Settings.offsetStep) }
-                Text(settings.syncOffset == 0 ? "In sync" : String(format: "%+.2f s", settings.syncOffset)).monospacedDigit().frame(width: 64)
-                Button("Later") { settings.nudgeOffset(by: -Settings.offsetStep) }
-            }
-            Button("Reload Lyrics") { coordinator.reloadLyrics(bypassCache: true) }.disabled(state.playing == nil)
         }
     }
 
     private var lyricsLine: String {
         switch session.lookupState {
-        case .idle: "Lyrics: waiting for a song"
-        case .searching: "Looking for lyrics…"
-        case .found(let kind, let source): "Lyrics found, \(kind == .wordSynced ? "word by word" : kind == .lineSynced ? "line by line" : "untimed") (\(source))"
-        case .notFound: "No lyrics found for this song"
-        case .unavailable: "Couldn't reach the lyric sources"
+        case .idle: "waiting for a song"
+        case .searching: "looking for lyrics…"
+        case .found(let kind, _): kind == .wordSynced ? "lyrics word by word" : kind == .lineSynced ? "lyrics line by line" : "lyrics without timing"
+        case .notFound: "no lyrics found"
+        case .unavailable: "lyric sources unreachable"
         }
     }
 
@@ -410,6 +538,9 @@ struct GalleryView: View {
 /// A style playing on a built-in track, so it can be watched with no music on.
 struct GalleryPreview: View {
     var style: Settings.Style
+    /// Styles to switch between instead, for previewing Mix.
+    var mix: [Settings.Style]? = nil
+    var mixEvery: Settings.MixInterval = .twoLines
     @ObservedObject var settings: Settings
     var accents: [PaletteColor]
 
@@ -421,7 +552,8 @@ struct GalleryPreview: View {
     @State private var began = Date()
 
     var body: some View {
-        let native = style.kinetic?.category == .native
+        // Mix plays the word song; a phone screen alone plays the chat song.
+        let native = mix == nil && style.kinetic?.category == .screens
         let (lyrics, script) = native ? Self.songs.chat : Self.songs.words
         let length = (lyrics.lines.last?.end ?? 20) + 1.5
         // GeometryReader takes the space it's offered and never grows with what's inside, so a
@@ -430,7 +562,7 @@ struct GalleryPreview: View {
             TimelineView(.animation(minimumInterval: 1 / 60)) { context in
                 let time = context.date.timeIntervalSince(began).truncatingRemainder(dividingBy: length) + 0.5
                 let colors = settings.lyricColors(accents: accents.isEmpty ? DemoContent.accents : accents)
-                content(lyrics: lyrics, script: script, time: time, colors: colors, area: proxy.size)
+                mixed(lyrics: lyrics, script: script, time: time, colors: colors, area: proxy.size)
                     .frame(width: proxy.size.width, height: proxy.size.height)
             }
         }
@@ -439,10 +571,27 @@ struct GalleryPreview: View {
     }
 
     @ViewBuilder
-    private func content(lyrics: Lyrics, script: StyleScript, time: TimeInterval, colors: LyricColors, area: CGSize) -> some View {
+    private func mixed(lyrics: Lyrics, script: StyleScript, time: TimeInterval, colors: LyricColors, area: CGSize) -> some View {
+        if let mix, mix.count > 1,
+           let pick = StyleMix.pick(mix, every: mixEvery == .song ? .twoLines : mixEvery, shuffle: false, lyrics: lyrics,
+                                    verses: StyleMix.verses(of: lyrics), track: "preview", at: time) {
+            let over = Motion.smooth(pick.since, duration: StyleMix.crossfade)
+            ZStack {
+                if let previous = pick.previous, over < 1 {
+                    content(previous, lyrics: lyrics, script: script, time: time, colors: colors, area: area).opacity(1 - over)
+                }
+                content(pick.current, lyrics: lyrics, script: script, time: time, colors: colors, area: area).opacity(pick.previous == nil ? 1 : over)
+            }
+        } else {
+            content(style, lyrics: lyrics, script: script, time: time, colors: colors, area: area)
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ style: Settings.Style, lyrics: Lyrics, script: StyleScript, time: TimeInterval, colors: LyricColors, area: CGSize) -> some View {
         if let kinetic = style.kinetic {
             // Drawn at a size that fits the stage, rather than drawn big and scaled down.
-            let wide = kinetic.category == .native ? 25.0 : 16.0
+            let wide = kinetic.category == .screens ? 22.0 : 13.0
             let unit = 34 * kinetic.sizeFactor
             let fit = min(1, area.width / (unit * wide), area.height / (unit * (kinetic.height + 1))) * settings.sizeScale
             KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,

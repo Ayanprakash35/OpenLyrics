@@ -63,10 +63,35 @@ struct LyricsOverlayView: View {
         .padding(padding)
     }
 
+    /// The style on screen now: the chosen one, or Mix's pick and the one it's taking over from.
+    private func mix(at time: TimeInterval?) -> StyleMix.Pick {
+        guard settings.mixEnabled, settings.mixStyles.count > 1,
+              let pick = StyleMix.pick(settings.mixStyles, every: settings.mixEvery, shuffle: settings.mixShuffle, lyrics: session.lyrics,
+                                       verses: session.verses, track: session.track?.identity ?? "", at: time) else {
+            return StyleMix.Pick(current: settings.style, previous: nil, since: 100)
+        }
+        return pick
+    }
+
     @ViewBuilder
     private func frame(at time: TimeInterval?) -> some View {
-        let _ = updatePace(at: time)
-        switch settings.style {
+        let pick = mix(at: time)
+        let _ = updatePace(at: time, style: pick.current, changing: pick.previous != nil && pick.since < StyleMix.crossfade)
+        if let previous = pick.previous, pick.since < StyleMix.crossfade {
+            // A change of style: the old one fades as the new one comes up.
+            let over = Motion.smooth(pick.since, duration: StyleMix.crossfade)
+            ZStack {
+                frame(previous, at: time).opacity(1 - over)
+                frame(pick.current, at: time).opacity(over)
+            }
+        } else {
+            frame(pick.current, at: time)
+        }
+    }
+
+    @ViewBuilder
+    private func frame(_ chosen: Settings.Style, at time: TimeInterval?) -> some View {
+        switch chosen {
         case .lines:
             VStack(spacing: style.fontSize * 0.4) {
                 if let caption = shownCaption { TrackCaption(text: caption, size: style.fontSize) }
@@ -75,7 +100,7 @@ struct LyricsOverlayView: View {
                     .modifier(SceneLayers(events: scenes(at: time), time: time ?? 0, baseSize: style.fontSize * 1.9, colors: colors))
             }
         default:
-            kinetic(time: time)
+            kinetic(chosen, time: time)
         }
     }
 
@@ -99,11 +124,15 @@ struct LyricsOverlayView: View {
     }
 
     /// Tells the schedule when the next burst of motion is due.
-    private func updatePace(at time: TimeInterval?) {
+    private func updatePace(at time: TimeInterval?, style chosen: Settings.Style, changing: Bool) {
         pace.setSavingEnergy(settings.saveEnergy)
         guard let time else { return }
+        if changing {
+            pace.setFastWindow(from: Date(), until: Date().addingTimeInterval(StyleMix.crossfade))
+            return
+        }
         let starts: [TimeInterval]
-        switch settings.style {
+        switch chosen {
         case .stack:
             guard let lyrics = session.lyrics, let index = lyrics.lineIndex(at: time) else { return }
             // The line's words, plus the next line's start (the stack clears and pops).
@@ -131,9 +160,9 @@ struct LyricsOverlayView: View {
 
     /// The moving styles, under the track name on the lock screen.
     @ViewBuilder
-    private func kinetic(time: TimeInterval?) -> some View {
-        if let kinetic = settings.style.kinetic {
-            let base = kineticSize
+    private func kinetic(_ chosen: Settings.Style, time: TimeInterval?) -> some View {
+        if let kinetic = chosen.kinetic {
+            let base = kineticSize(kinetic)
             VStack(spacing: base * 0.25) {
                 if let caption = shownCaption { TrackCaption(text: caption, size: base) }
                 KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: scenes(at: time),
@@ -152,8 +181,8 @@ struct LyricsOverlayView: View {
 
     /// The moving styles' base word size: bigger than a line of text, since one word
     /// carries the moment.
-    private var kineticSize: CGFloat {
-        settings.textSize.pointSize * (settings.style.kinetic?.sizeFactor ?? 1) * (surface == .lockScreen ? 1.2 : 1) * settings.sizeScale
+    private func kineticSize(_ kinetic: KineticStyle) -> CGFloat {
+        settings.textSize.pointSize * kinetic.sizeFactor * (surface == .lockScreen ? 1.2 : 1) * settings.sizeScale
     }
 
     private var style: LyricsStyle {

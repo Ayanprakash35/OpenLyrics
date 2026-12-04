@@ -50,6 +50,9 @@ final class Settings: ObservableObject {
         /// One line at a time, filling word by word.
         case lines
 
+        /// Its group in the window: Lines sits with the kinetic styles.
+        var category: KineticStyle.Category { kinetic?.category ?? .kinetic }
+
         /// The moving style this is; nil for Lines.
         var kinetic: KineticStyle? { KineticStyle(rawValue: rawValue) }
 
@@ -107,6 +110,27 @@ final class Settings: ObservableObject {
     }
     /// Scales the lyrics on top of Text Size, from the window's Size slider.
     @Published var sizeScale: Double { didSet { defaults.set(sizeScale, forKey: Key.sizeScale) } }
+    /// How often Mix moves on to the next style.
+    enum MixInterval: String, CaseIterable, Sendable {
+        case line, twoLines, fourLines, verse, song
+
+        var title: String {
+            switch self {
+            case .line: "Every line"
+            case .twoLines: "Every 2 lines"
+            case .fourLines: "Every 4 lines"
+            case .verse: "Every verse"
+            case .song: "Every song"
+            }
+        }
+    }
+
+    /// Mix: switch between several styles as the song goes.
+    @Published var mixEnabled: Bool { didSet { defaults.set(mixEnabled, forKey: Key.mixEnabled) } }
+    @Published var mixStyles: [Style] { didSet { defaults.set(mixStyles.map(\.rawValue), forKey: Key.mixStyles) } }
+    @Published var mixEvery: MixInterval { didSet { defaults.set(mixEvery.rawValue, forKey: Key.mixEvery) } }
+    /// A different order for each song, instead of the list's.
+    @Published var mixShuffle: Bool { didSet { defaults.set(mixShuffle, forKey: Key.mixShuffle) } }
     /// The styles listed in the menu bar menu.
     @Published var pinnedStyles: [Style] { didSet { defaults.set(pinnedStyles.map(\.rawValue), forKey: Key.pinnedStyles) } }
     /// Half the frame rate: a little less smooth, a good deal less CPU.
@@ -163,6 +187,10 @@ final class Settings: ObservableObject {
         saveEnergy = defaults.bool(forKey: Key.saveEnergy)
         font = defaults.string(forKey: Key.font).flatMap(LyricFont.init) ?? .sfPro
         sizeScale = defaults.object(forKey: Key.sizeScale) as? Double ?? 1
+        mixEnabled = defaults.bool(forKey: Key.mixEnabled)
+        mixStyles = (defaults.stringArray(forKey: Key.mixStyles) ?? ["stack", "lens", "codestyle", "imessage"]).compactMap(Style.init)
+        mixEvery = defaults.string(forKey: Key.mixEvery).flatMap(MixInterval.init) ?? .twoLines
+        mixShuffle = defaults.bool(forKey: Key.mixShuffle)
         pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
@@ -231,6 +259,10 @@ final class Settings: ObservableObject {
         static let font = "font"
         static let sizeScale = "sizeScale"
         static let pinnedStyles = "pinnedStyles"
+        static let mixEnabled = "mixEnabled"
+        static let mixStyles = "mixStyles"
+        static let mixEvery = "mixEvery"
+        static let mixShuffle = "mixShuffle"
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let autoColors = "autoColors"

@@ -3,7 +3,7 @@ import SwiftUI
 import os
 
 /// Real map pictures for the phone-screen styles, from MapKit: one per place for Maps cards, and
-/// one of San Francisco for the walk in Native Design Map. Loaded once each and kept in memory.
+/// one of San Francisco for Map Walk. Loaded once each and kept in memory.
 @MainActor
 final class MapSnapshots: ObservableObject {
     static let shared = MapSnapshots()

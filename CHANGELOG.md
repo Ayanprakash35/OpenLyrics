@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0 — 2026-12-04
+
+- **Mix.** Pick several styles and OpenLyrics switches between them as the song plays: every line,
+  every 2 or 4 lines, every verse, or every song, cross-fading at each change, in order or
+  shuffled per song. In the window (Mix at the top of the list, the circles beside each style) and
+  in the menu bar.
+- **A new window.** The styles down the left in three groups — Kinetic, Scenes and Screens — the
+  selected style or the mix playing over a lock screen in the middle with the now-playing strip
+  and player status above, and the settings on the right in three tabs: Look, Screen and Lyrics.
+- **Own names**: Stack, Fisheye, Icon Stack, Fisheye Icons, Globe, Wave, Spotlight and Lines;
+  Code, Code Icons, Branches, Web and Constellation; Messages, Wallet, Map Walk and Notifications.
+
 ## 0.8.0 — 2026-12-04
 
 - **A window.** Open OpenLyrics… in the menu bar opens it: every style plays on a built-in track,

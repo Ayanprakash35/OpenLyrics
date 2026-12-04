@@ -30,6 +30,8 @@ final class LyricsSession: ObservableObject {
     /// All sung words in order, and which of them begin a line, for the beat bounce.
     private(set) var allWords: [LyricWord] = []
     private(set) var lineStartFlags: [Bool] = []
+    /// Each line's verse, for Mix's "every verse".
+    private(set) var verses: [Int] = []
     /// The song's effects and easter eggs.
     private(set) var sceneScript = SceneScript.empty
 
@@ -63,6 +65,7 @@ final class LyricsSession: ObservableObject {
         lyrics = new
         sceneScript = new.map { SceneDirector.script(for: $0, track: .init(title: track?.title ?? "", artist: track?.artist ?? "")) } ?? .empty
         styleScript = new.map { StyleScript(lyrics: $0, scenes: sceneScript) } ?? .empty
+        verses = new.map(StyleMix.verses(of:)) ?? []
         allWords = styleScript.entries.map(\.word)
         lineStartFlags = styleScript.entries.map { $0.index == 0 }
     }

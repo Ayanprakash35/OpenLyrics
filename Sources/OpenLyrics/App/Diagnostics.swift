@@ -145,10 +145,12 @@ enum Diagnostics {
         guard let flag = arguments.firstIndex(of: "--window-shot"), arguments.count > flag + 1 else { return }
         let defaults = UserDefaults(suiteName: "openlyrics.windowshot")!
         let settings = Settings(defaults: defaults)
+        settings.mixEnabled = false
         if arguments.count > flag + 2, let style = Settings.Style(rawValue: arguments[flag + 2]) { settings.style = style }
+        if arguments.count > flag + 2, arguments[flag + 2] == "mix" { settings.mixEnabled = true }
         let coordinator = LyricsCoordinator(settings: settings)
         NSApplication.shared.setActivationPolicy(.prohibited)
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1120, height: 760), styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1220, height: 780), styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
         let host = NSHostingView(rootView: GalleryView(coordinator: coordinator, settings: settings, session: coordinator.session))
         window.contentView = host
@@ -221,7 +223,7 @@ enum Diagnostics {
                              baseSize: Settings.TextSize.medium.pointSize * style.sizeFactor, beat: .none)
         }
         let demoScript = StyleScript(lyrics: demoLyrics, scenes: .empty)
-        for style in KineticStyle.allCases where style != .stack && style.category != .native {
+        for style in KineticStyle.allCases where style != .stack && style.category != .screens {
             for time in [2.3, 6.2, 11.3, 14.2] {
                 save(stage(style, demoLyrics, demoScript, [], at: time), width: 1000, height: 520, name: String(format: "\(style.rawValue)-%05.2f", time))
             }

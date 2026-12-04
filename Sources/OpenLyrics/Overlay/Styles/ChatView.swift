@@ -7,7 +7,7 @@ enum Messages {
     static let label = Color.white.opacity(0.45)
 }
 
-/// The "Native Design" style: the song as a Messages thread. Their lines arrive as gray bubbles that
+/// The "Messages" style: the song as a Messages thread. Their lines arrive as gray bubbles that
 /// type in word by word after a "•••"; yours are typed into the message field and sent up in blue.
 /// The two of you take turns; every few messages the screen clears for the next.
 struct ChatView: View {

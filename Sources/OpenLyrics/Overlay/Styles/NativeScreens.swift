@@ -15,7 +15,7 @@ private func typedText(_ line: LyricLine, at time: TimeInterval, size: CGFloat, 
 
 // MARK: - Money
 
-/// The "Native Design Money" style: the song as a run of payments. Each line arrives as a
+/// The "Wallet" style: the song as a run of payments. Each line arrives as a
 /// transaction under a Cash card — sent or received, the line as its note — and now and then
 /// Apple Pay confirms one with a tick.
 struct MoneyView: View {
@@ -125,7 +125,7 @@ struct MoneyView: View {
 
 // MARK: - Map
 
-/// The "Native Design Map" style: a walk across San Francisco. Each line drops a pin at the next
+/// The "Map Walk" style: a walk across San Francisco. Each line drops a pin at the next
 /// stop with the line in its callout; the blue route follows, and the map glides along.
 struct MapStyleView: View {
     var chat: ChatScript
@@ -233,7 +233,7 @@ struct MapStyleView: View {
 
 // MARK: - Notifications
 
-/// The "Native Design Notifications" style: lines arrive as lock-screen notifications from all
+/// The "Notifications" style: lines arrive as lock-screen notifications from all
 /// sorts of apps. The newest slides in on top; older ones collapse into a stack. Now and then a line
 /// takes a widget instead.
 struct NotificationsView: View {
