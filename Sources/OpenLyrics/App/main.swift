@@ -5,6 +5,7 @@ Diagnostics.runLookupIfRequested()
 Diagnostics.runColorsIfRequested()
 Diagnostics.runFeaturesIfRequested()
 Diagnostics.runSnapshotIfRequested()
+Diagnostics.runWindowShotIfRequested()
 Diagnostics.runBenchmarkIfRequested()
 
 let app = NSApplication.shared

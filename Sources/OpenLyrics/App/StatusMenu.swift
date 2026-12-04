@@ -135,49 +135,32 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         for item in attentionItems() { menu.addItem(item) }
         menu.addItem(.separator())
 
-        menu.addItem(.sectionHeader(title: "Look"))
-        menu.addItem(choice("Style", symbol: "square.stack.3d.up", Settings.Style.allCases, \.style, title: \.title) { style in
-            switch style {
-            case .stack: "square.stack.3d.up"
-            case .lens: "circle.circle"
-            case .globe: "globe"
-            case .constellation: "sparkles"
-            case .wave: "water.waves"
-            case .spotlight: "light.max"
-            case .imessage: "message.fill"
-            case .visual: "photo.stack"
-            case .fisheyeVisual: "circle.circle.fill"
-            case .codestyle, .codestyleVisual: "chevron.left.forwardslash.chevron.right"
-            case .branches: "point.3.connected.trianglepath.dotted"
-            case .web: "circle.hexagongrid"
-            case .money: "dollarsign.circle"
-            case .map: "map"
-            case .notifications: "app.badge"
-            case .lines: "text.alignleft"
-            }
-        })
-        menu.addItem(colorsMenu())
-        menu.addItem(choice("Text Size", symbol: "textformat.size", Settings.TextSize.allCases, \.textSize, title: \.title))
-        menu.addItem(toggle("Show Icons", symbol: "face.smiling", \.showIcons))
-        menu.addItem(toggle("Effects & Easter Eggs", symbol: "sparkles", \.funEffects))
-        menu.addItem(toggle("Save Energy", symbol: "leaf", \.saveEnergy))
-        menu.addItem(toggle("Bounce to the Beat", symbol: "waveform.path", \.beatBounce))
-        menu.addItem(reactItem())
-        if settings.style == .lines {
-            menu.addItem(toggle("Show Next Line", symbol: "text.append", \.showNextLine))
-        }
+        menu.addItem(ActionItem("Open OpenLyrics…", symbol: "macwindow", key: ",") { [weak self] in self?.openWindow() })
         menu.addItem(.separator())
 
-        menu.addItem(.sectionHeader(title: "Where"))
+        // The styles you've pinned in the window, to switch mid-song.
+        menu.addItem(.sectionHeader(title: "Styles"))
+        if settings.pinnedStyles.isEmpty {
+            let hint = NSMenuItem(title: "Pin styles in the window to switch from here", action: nil, keyEquivalent: "")
+            hint.isEnabled = false
+            menu.addItem(hint)
+        }
+        for style in settings.pinnedStyles {
+            menu.addItem(ActionItem(style.title, symbol: Self.symbol(for: style), checked: settings.style == style) { [weak self] in
+                self?.settings.style = style
+            })
+        }
+        menu.addItem(ActionItem("All Styles…", symbol: "square.grid.2x2") { [weak self] in self?.openWindow() })
+        menu.addItem(.separator())
+
         let lockAvailable = coordinator.lockScreenAvailable
-        let lockItem = toggle(lockAvailable ? "Lock Screen" : "Lock Screen (unavailable)", symbol: "lock.display", \.showOnLockScreen)
+        menu.addItem(toggle("Keep Screen Awake", symbol: "sun.max", \.keepAwakeWhenLocked))
+        let lockItem = toggle(lockAvailable ? "Lyrics on Lock Screen" : "Lock Screen (unavailable)", symbol: "lock.display", \.showOnLockScreen)
         lockItem.isEnabled = lockAvailable
         menu.addItem(lockItem)
-        menu.addItem(toggle("Desktop", symbol: "macwindow", \.showOnDesktop))
-        menu.addItem(choice("Position on Desktop", symbol: "rectangle.split.1x2", Settings.Position.allCases, \.position, title: \.title))
+        menu.addItem(toggle("Show While Unlocked", symbol: "macwindow", \.showOnDesktop))
+        menu.addItem(choice("Text Size", symbol: "textformat.size", Settings.TextSize.allCases, \.textSize, title: \.title))
         menu.addItem(displayMenu())
-        menu.addItem(toggle("Track Name on Lock Screen", symbol: "character.textbox", \.showTrackName))
-        menu.addItem(toggle("Keep Display Awake on Lock Screen", symbol: "sun.max", \.keepAwakeWhenLocked))
         menu.addItem(.separator())
 
         menu.addItem(.sectionHeader(title: "Lyrics"))
@@ -204,6 +187,34 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem("Quit OpenLyrics", symbol: "xmark.circle", key: "q") {
             NSApp.terminate(nil)
         })
+    }
+
+    private var gallery: GalleryWindowController?
+
+    private func openWindow() {
+        if gallery == nil { gallery = GalleryWindowController(coordinator: coordinator) }
+        gallery?.show()
+    }
+
+    static func symbol(for style: Settings.Style) -> String {
+        switch style {
+        case .stack: "square.stack.3d.up"
+        case .lens: "circle.circle"
+        case .globe: "globe"
+        case .constellation: "sparkles"
+        case .wave: "water.waves"
+        case .spotlight: "light.max"
+        case .imessage: "message.fill"
+        case .visual: "photo.stack"
+        case .fisheyeVisual: "circle.circle.fill"
+        case .codestyle, .codestyleVisual: "chevron.left.forwardslash.chevron.right"
+        case .branches: "point.3.connected.trianglepath.dotted"
+        case .web: "circle.hexagongrid"
+        case .money: "dollarsign.circle"
+        case .map: "map"
+        case .notifications: "app.badge"
+        case .lines: "text.alignleft"
+        }
     }
 
     // MARK: - Now playing
@@ -335,86 +346,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             })
         }
         return item
-    }
-
-    private func reactItem() -> NSMenuItem {
-        ActionItem("React to the Music", symbol: "ear", checked: settings.reactToMusic) { [weak self] in
-            guard let self else { return }
-            if self.settings.reactToMusic {
-                self.settings.reactToMusic = false
-            } else {
-                self.coordinator.enableMusicReactions()
-            }
-        }
-    }
-
-    private func colorsMenu() -> NSMenuItem {
-        let (item, submenu) = submenuItem("Colors", symbol: "paintpalette")
-        let current = settings.lyricColors(accents: session.artworkAccents)
-        item.image = Self.swatch(current.variants.map(\.highlight), size: 16)
-        submenu.addItem(ActionItem("Auto Sync with Album", symbol: "photo", checked: settings.autoColors) { [weak self] in
-            self?.settings.autoColors.toggle()
-        })
-        submenu.addItem(.separator())
-        for style in Settings.ColorStyle.allCases {
-            let symbol = style == .perWord ? "square.grid.3x1.below.line.grid.1x2" : "circle.lefthalf.filled"
-            submenu.addItem(ActionItem(style.title, symbol: symbol, checked: settings.colorStyle == style) { [weak self] in
-                self?.settings.colorStyle = style
-            })
-        }
-        submenu.addItem(.separator())
-        for role in Settings.ColorRole.allCases {
-            let color: PaletteColor
-            let shades: [PaletteColor]
-            switch role {
-            case .lyric:
-                color = current.lyric
-                shades = current.perWord ? current.variants.map(\.lyric) : [current.lyric, current.lyricEnd]
-            case .highlight:
-                color = current.highlight
-                shades = current.perWord ? current.variants.map(\.highlight) : [current.highlight, current.highlightEnd]
-            case .secondary:
-                color = current.secondary
-                shades = current.perWord ? current.variants.map(\.secondary) : [current.secondary, current.secondaryEnd]
-            }
-            let entry = ActionItem("\(role.title)…") { [weak self] in
-                guard let self else { return }
-                ColorPicker.shared.pick(role.title, starting: color) { [weak self] picked in
-                    self?.settings.setCustomColor(picked, for: role, current: current)
-                }
-            }
-            entry.image = Self.swatch(shades, size: 14)
-            submenu.addItem(entry)
-        }
-        submenu.addItem(.separator())
-        submenu.addItem(ActionItem("Reset Colors", symbol: "arrow.uturn.backward") { [weak self] in self?.settings.resetColors() })
-        return item
-    }
-
-    /// A rounded square showing `colors`: side-by-side stripes for per-word colors, a blend for a
-    /// gradient.
-    private static func swatch(_ colors: [PaletteColor], size: CGFloat) -> NSImage {
-        NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
-            let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: size * 0.25, yRadius: size * 0.25)
-            guard colors.count > 1 else {
-                (colors.first ?? .white).nsColor.setFill()
-                shape.fill()
-                return true
-            }
-            if colors.count == 2 {
-                NSGradient(starting: colors[0].nsColor, ending: colors[1].nsColor)?.draw(in: shape, angle: -45)
-                return true
-            }
-            NSGraphicsContext.saveGraphicsState()
-            shape.addClip()
-            let stripe = rect.width / CGFloat(colors.count)
-            for (index, color) in colors.enumerated() {
-                color.nsColor.setFill()
-                NSRect(x: rect.minX + CGFloat(index) * stripe, y: rect.minY, width: stripe + 0.5, height: rect.height).fill()
-            }
-            NSGraphicsContext.restoreGraphicsState()
-            return true
-        }
     }
 
     private func displayMenu() -> NSMenuItem {

@@ -48,7 +48,7 @@ colors come from the album cover, and everything bounces gently on the beat.
 It's at its best on the **lock screen**: lock your Mac with music playing and the lyrics keep going
 over your wallpaper, with the display kept awake until the song's done.
 
-- **Eight styles** — Stack, Lens, Globe, Constellation, Wave, Spotlight, iMessage and Lines.
+- **Sixteen styles** — kinetic type, motion scenes, phone screens and more, each previewed live in OpenLyrics' window.
 - **Over 1,400 icon words** — SF Symbols in the album's colors, plus emoji where no symbol fits.
 - **Colors from the cover** — every word its own color, or blended gradients; or pick your own.
 - **Bounces to the beat** — from the singing's timing, or from your Mac's sound output.
@@ -65,24 +65,40 @@ over your wallpaper, with the display kept awake until the song's done.
 
 ## Styles
 
-| Stack (default) | Lens | Globe |
-| :---: | :---: | :---: |
-| <img src="docs/images/stack-per-word-2.png" width="260"> | <img src="docs/images/lens.png" width="260"> | <img src="docs/images/globe.png" width="260"> |
-| Words pile into a wall that drifts in 3D. The sung word sits in its box at the bottom; when the next word starts, the wall springs up a row. | A fisheye: the sung word swells in the middle, its letters bending and curling away at the ends, with its neighbors squeezed to the rim. | The whole song printed on a ball that turns to bring the sung word to the front. |
+Sixteen styles in four groups. Open the window from the menu bar to watch each one play on a
+built-in track before you pick it.
 
-| Constellation | Wave | Spotlight |
-| :---: | :---: | :---: |
-| <img src="docs/images/constellation.png" width="260"> | <img src="docs/images/wave.png" width="260"> | <img src="docs/images/spotlight.png" width="260"> |
-| Every word a star, joined to the ones before, branching out; a new constellation every few lines. | The line on a rippling ribbon, each word hopping into its box as it's sung. | One huge word at a time, slamming in as it's sung. |
+<img src="docs/images/window.png" alt="The OpenLyrics window" width="720">
 
-| iMessage |
-| :---: |
-| <img src="docs/images/imessage.png" width="420"> |
-| The song as a text conversation. Their lines arrive as gray bubbles that type in word by word after a "•••"; lines the song repeats are yours, typed into the message field and sent up in the album's color, then Delivered and Read. Places become Maps cards, a repeated line quotes where it first came up, and the words bring tapbacks (❤️ HA HA ‼ ?), Slam, Loud, Gentle and Invisible Ink, and balloons for birthdays. |
+### Kinetic type — the words themselves move
 
-**Lines** is the classic look: a line fills word by word, with the next line underneath.
+| Ship | Fisheye | Visual | Fisheye Visual |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/stack-per-word-2.png" width="200"> | <img src="docs/images/lens.png" width="200"> | <img src="docs/images/visual.png" width="200"> | <img src="docs/images/fisheye-visual.png" width="200"> |
+| Words land one by one on a wall that drifts in 3D. | A tight stack of three words bulging through a lens — the letters themselves bend. | A centred stack, with an icon for every word that has one. | Fisheye, with icons beside the words that have one. |
 
-<!-- STYLE VIDEOS: a short clip of each style, e.g. docs/media/stack.mp4, lens.mp4, lines.mp4 -->
+### Motion scenes — the words draw a picture as they go
+
+| Codestyle | Codestyle Visual | Branches | Web | Constellation |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/images/codestyle.png" width="160"> | <img src="docs/images/codestyle-visual.png" width="160"> | <img src="docs/images/branches.png" width="160"> | <img src="docs/images/web.png" width="160"> | <img src="docs/images/constellation.png" width="160"> |
+| The lyric typed out as code, under a blinking red cursor. | Codestyle, with icons beside the words. | A line draws itself, and each word lights a node on it. | Each line spun into a spider's web, a strand for every word. | Each line traced as a constellation, star by star. |
+
+### Native Design — the song as screens on a phone
+
+| Native Design | Money | Map | Notifications |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/imessage.png" width="200"> | <img src="docs/images/money.png" width="200"> | <img src="docs/images/map.png" width="200"> | <img src="docs/images/notifications.png" width="200"> |
+| A Messages thread: their lines type into gray bubbles after a "•••", yours into the field and up in blue. Runs group with one tail, the sung word swells, the screen clears every few messages, and places become real Maps cards. Tapbacks, replies, Slam, Loud, Gentle and Invisible Ink. | A run of payments under a Cash card, one for every line, with Apple Pay ticking some through. | A walk across San Francisco on a real map, a pin and a callout for every line. | Lines arrive as lock-screen notifications from different apps, collapsing into stacks, with a Now Playing widget now and then. |
+
+These keep Apple's own colors and typeface, whatever you set in Aesthetics.
+
+### More styles
+
+| Globe | Wave | Spotlight | Lines |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/globe.png" width="200"> | <img src="docs/images/wave.png" width="200"> | <img src="docs/images/spotlight.png" width="200"> | *one line at a time* |
+| The whole song printed on a ball that turns to the sung word. | The line on a rippling ribbon. | One huge word at a time. | The classic look: a line fills word by word, with the next underneath. |
 
 ## Colors
 
@@ -147,42 +163,30 @@ the Apple Music or Spotify desktop app.
 
 ## Using OpenLyrics
 
-Everything lives in the menu-bar menu (the speech-bubble icon). At the top, a card shows the song
-and whether lyrics were found.
+### The window
 
-<img src="docs/images/menu-card.png" alt="The menu's now-playing card" width="290">
+Choose **Open OpenLyrics…** in the menu bar menu (`⌘,`). While the window is open, OpenLyrics
+shows in the Dock.
 
-**Look**
+- **Live preview** — the style plays on a built-in track; the arrows step through every style,
+  and the tiles below jump to one.
+- **Select** puts the style on screen; **Pin** adds it to the menu bar menu.
+- **Size** — a slider on top of Text Size, and Reset.
+- **Font** — SF Pro, SF Rounded, New York, Helvetica Neue, Avenir Next, Futura or Didot.
+- **Lock Screen** — lyrics on the lock screen, show them while unlocked, keep the screen awake,
+  the track name, where on the desktop, and which display.
+- **Aesthetics** — match the album cover or pick the lyric, highlight and secondary colors;
+  each word its own color or blended; icons, effects and easter eggs, bounce to the beat, react
+  to the music, save energy.
+- **Player status** — a dot each for Music and Spotify. Click one for a checklist (open, allowed,
+  what's playing, lyrics found), timing nudges and Reload.
 
-| Item | What it does |
-| --- | --- |
-| Style | Stack, Lens, Globe, Constellation, Wave, Spotlight, iMessage or Lines |
-| Colors | Auto Sync with Album; each word its own color or blended; or your own three colors |
-| Text Size | Small, Medium, Large, Huge |
-| Show Icons | Icons beside the words that have one |
-| Effects & Easter Eggs | Rain, vehicles, the bridge constellation and song easter eggs |
-| Save Energy | Half the frame rate: a little less smooth, about a third less CPU |
-| Bounce to the Beat | A small swell and hop on each sung word — harder on a line's first word and held notes |
-| React to the Music | Also bounce to the beat of your Mac's sound (asks for System Audio Recording access) |
+### The menu bar
 
-**Where**
-
-| Item | What it does |
-| --- | --- |
-| Lock Screen / Desktop | Where lyrics appear |
-| Position on Desktop | Top, center or bottom |
-| Display | Which screen |
-| Track Name on Lock Screen | A small, faint title above the lyrics (off by default) |
-| Keep Display Awake on Lock Screen | Stops the locked screen going dark mid-song |
-
-**Lyrics**
-
-| Item | What it does |
-| --- | --- |
-| Timing | Show lyrics sooner (`⌘]`) or later (`⌘[`), in quarter seconds |
-| Reload Lyrics (`⌘R`) | Look the song up again, skipping the cache |
-| Preview Lock Screen | Shows the lock-screen layout on the desktop for a few seconds |
-| Sources / Players | Turn LRCLIB, NetEase, Music or Spotify off |
+The menu keeps what you reach for mid-song: the now-playing card, **Open OpenLyrics…**, your
+pinned styles, **Keep Screen Awake**, **Lyrics on Lock Screen**, **Show While Unlocked**,
+**Text Size** and **Display**, then timing (`⌘[` / `⌘]`), **Reload Lyrics** (`⌘R`), Preview
+Lock Screen, sources, players, Open at Login and Quit.
 
 ## Troubleshooting
 
@@ -264,7 +268,7 @@ Sources/OpenLyrics/
 
 OpenLyrics sends a track's title, artist, album and length to the lyrics sources you have turned
 on, and — only when the player gives no cover art — its title, artist and album to the iTunes
-Search API (`itunes.apple.com`) to find the cover for the colors. Nothing else leaves your Mac. No accounts, analytics or tracking. With React to the Music
+Search API (`itunes.apple.com`) to find the cover for the colors. The Map style and Maps cards load maps from Apple Maps, sending only the place names (San Francisco landmarks, places a song mentions). Nothing else leaves your Mac. No accounts, analytics or tracking. With React to the Music
 on, the Mac's sound is analyzed on the Mac and never recorded or sent; the microphone is never
 used. Lyrics are cached in `~/Library/Caches/com.openlyrics.app` (**Clear Lyrics Cache** empties
 it).

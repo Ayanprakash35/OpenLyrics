@@ -137,6 +137,33 @@ enum Diagnostics {
         exit(0)
     }
 
+    /// Runs `--window-shot <file> [style]` and exits, if asked: opens the window far off every
+    /// screen, lets the preview play for a moment, and saves a picture of it. Nothing appears.
+    @MainActor
+    static func runWindowShotIfRequested() {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--window-shot"), arguments.count > flag + 1 else { return }
+        let defaults = UserDefaults(suiteName: "openlyrics.windowshot")!
+        let settings = Settings(defaults: defaults)
+        if arguments.count > flag + 2, let style = Settings.Style(rawValue: arguments[flag + 2]) { settings.style = style }
+        let coordinator = LyricsCoordinator(settings: settings)
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1120, height: 760), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        let host = NSHostingView(rootView: GalleryView(coordinator: coordinator, settings: settings, session: coordinator.session))
+        window.contentView = host
+        window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(Double(arguments.count > flag + 3 ? arguments[flag + 3] : "3") ?? 3))
+        let bounds = host.bounds
+        if let rep = host.bitmapImageRepForCachingDisplay(in: bounds) {
+            host.cacheDisplay(in: bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arguments[flag + 1]))
+            print(arguments[flag + 1])
+        }
+        exit(0)
+    }
+
     /// Runs `--snapshot <directory>` and exits, if asked: renders the overlay with the demo lyrics
     /// at a few moments, on the desktop and lock-screen layouts, into PNGs over a sample backdrop.
     /// (Offscreen rendering can't draw the desktop's frosted backdrop; a dark tint stands in.)
@@ -176,6 +203,9 @@ enum Diagnostics {
             save(KineticWordsView(words: StackLayout.words(in: demoLyrics, at: time, icons: true), colors: gray, baseSize: stackBase, time: time, beat: .none, drift: true),
                  width: 1000, height: 440, name: String(format: "stack-gray-%05.2f", time))
         }
+        // The window, with a coordinator that's never started.
+        let idle = LyricsCoordinator(settings: Settings(defaults: UserDefaults(suiteName: "openlyrics.snapshot")!))
+        save(GalleryView(coordinator: idle, settings: idle.settings, session: idle.session), width: 1120, height: 760, name: "window")
         let card = VStack(spacing: 0) {
             NowPlayingCard(title: "Word by Word", subtitle: "OpenLyrics Demo", status: "Word by word · NetEase",
                            tone: .good, artwork: nil, accent: colors.highlight.color)

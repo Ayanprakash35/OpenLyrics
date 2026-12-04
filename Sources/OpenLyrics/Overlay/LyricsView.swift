@@ -153,13 +153,13 @@ struct LyricsOverlayView: View {
     /// The moving styles' base word size: bigger than a line of text, since one word
     /// carries the moment.
     private var kineticSize: CGFloat {
-        settings.textSize.pointSize * (settings.style.kinetic?.sizeFactor ?? 1) * (surface == .lockScreen ? 1.2 : 1)
+        settings.textSize.pointSize * (settings.style.kinetic?.sizeFactor ?? 1) * (surface == .lockScreen ? 1.2 : 1) * settings.sizeScale
     }
 
     private var style: LyricsStyle {
         let scale: CGFloat = surface == .lockScreen ? 1.3 : 1
         return LyricsStyle(
-            fontSize: settings.textSize.pointSize * scale,
+            fontSize: settings.textSize.pointSize * scale * settings.sizeScale,
             highlight: colors.highlight.color,
             glow: colors.lyric.color,
             showNextLine: settings.showNextLine,

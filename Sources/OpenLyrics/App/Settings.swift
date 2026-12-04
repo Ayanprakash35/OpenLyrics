@@ -98,6 +98,17 @@ final class Settings: ObservableObject {
     @Published var showIcons: Bool { didSet { defaults.set(showIcons, forKey: Key.showIcons) } }
     /// Rain, cars, flags, the bridge constellation and the songs' easter eggs.
     @Published var funEffects: Bool { didSet { defaults.set(funEffects, forKey: Key.funEffects) } }
+    /// The typeface of the word styles (the phone-screen styles keep Apple's).
+    @Published var font: LyricFont {
+        didSet {
+            defaults.set(font.rawValue, forKey: Key.font)
+            LyricFont.current = font
+        }
+    }
+    /// Scales the lyrics on top of Text Size, from the window's Size slider.
+    @Published var sizeScale: Double { didSet { defaults.set(sizeScale, forKey: Key.sizeScale) } }
+    /// The styles listed in the menu bar menu.
+    @Published var pinnedStyles: [Style] { didSet { defaults.set(pinnedStyles.map(\.rawValue), forKey: Key.pinnedStyles) } }
     /// Half the frame rate: a little less smooth, a good deal less CPU.
     @Published var saveEnergy: Bool { didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) } }
     /// Words and icons bump gently with each sung word.
@@ -150,6 +161,9 @@ final class Settings: ObservableObject {
         showIcons = defaults.bool(forKey: Key.showIcons)
         funEffects = defaults.bool(forKey: Key.funEffects)
         saveEnergy = defaults.bool(forKey: Key.saveEnergy)
+        font = defaults.string(forKey: Key.font).flatMap(LyricFont.init) ?? .sfPro
+        sizeScale = defaults.object(forKey: Key.sizeScale) as? Double ?? 1
+        pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
         autoColors = defaults.bool(forKey: Key.autoColors)
@@ -169,6 +183,7 @@ final class Settings: ObservableObject {
         players = defaults.object(forKey: Key.players) == nil ? Set(NowPlayingMonitor.Player.allCases) : Set(storedPlayers)
         let storedProviders = (defaults.stringArray(forKey: Key.providers) ?? []).compactMap(LyricsProviderID.init)
         providers = defaults.object(forKey: Key.providers) == nil ? Set(LyricsProviderID.allCases) : Set(storedProviders)
+        LyricFont.current = font
     }
 
     /// The colors to draw with: from the album when `autoColors`, else the custom ones.
@@ -213,6 +228,9 @@ final class Settings: ObservableObject {
         static let showIcons = "showIcons"
         static let funEffects = "funEffects"
         static let saveEnergy = "saveEnergy"
+        static let font = "font"
+        static let sizeScale = "sizeScale"
+        static let pinnedStyles = "pinnedStyles"
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let autoColors = "autoColors"

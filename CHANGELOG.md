@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.0 — 2026-12-04
+
+- **A window.** Open OpenLyrics… in the menu bar opens it: every style plays on a built-in track,
+  arrows and tiles to browse, Select and Pin, four panels along the top (Size, Font, Lock Screen,
+  Aesthetics), and a status dot for Music and Spotify with a checklist, timing nudges and Reload.
+  OpenLyrics shows in the Dock while it's open.
+- **A shorter menu**: the now-playing card, Open OpenLyrics…, your pinned styles, Keep Screen
+  Awake, Lyrics on Lock Screen, Show While Unlocked, Text Size and Display, then the lyrics items.
+- **Sixteen styles in four groups.** New: **Visual** (a centred stack with icons), **Fisheye
+  Visual**, **Codestyle** and **Codestyle Visual** (each line typed as code under a red cursor),
+  **Branches** (a line draws itself, a node per word), **Web** (a strand per word),
+  **Native Design Money** (payments under a Cash card, Apple Pay ticks), **Native Design Map**
+  (a walk across San Francisco on a real map) and **Native Design Notifications** (lock-screen
+  notifications, stacks and a widget). Stack is now **Ship**, Lens is now **Fisheye** — a tight
+  stack of three words, more strongly bent — and **Constellation** draws each line.
+- **Native Design** (iMessage) reworked: iMessage's own blue and gray; the two sides take turns;
+  bubbles from one person group with a single tail; each bubble has its full size from the start
+  and the sung word swells as it types in; a "Today" stamp and a blurred hand-over every few
+  messages; Maps cards show the real place with a route and a pin; your lines type into the
+  field letter by letter with a blinking caret.
+- **Bridges** turn whole lines into a constellation — from the start of the bridge's line to where
+  the next line after begins — and hand back with a slow zoom instead of cutting off.
+- **Seven typefaces** for the word styles, and a Size slider.
+
 ## 0.7.1 — 2026-12-04
 
 - Easter eggs now match titles that repeat themselves, such as "Let It Snow! Let It Snow! Let It
