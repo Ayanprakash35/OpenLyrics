@@ -176,6 +176,8 @@ struct EasterEggAndLanguageTests {
         #expect(EasterEggs.match(title: "IRIS", artist: "Goo Goo Dolls")?.ambient == .rain)
         #expect(EasterEggs.match(title: "Viva la Vida", artist: "")?.flag == "🇫🇷")
         #expect(EasterEggs.match(title: "Viva", artist: "Coldplay") == nil)
+        #expect(EasterEggs.match(title: "Let It Snow! Let It Snow! Let It Snow!", artist: "Dean Martin")?.ambient == .snow)
+        #expect(EasterEggs.match(title: "Money Trees", artist: "Kendrick Lamar") == nil)
     }
 
     @Test func devanagariWordsGetIcons() {

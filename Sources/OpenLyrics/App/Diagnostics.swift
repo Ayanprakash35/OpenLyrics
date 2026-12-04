@@ -82,6 +82,61 @@ enum Diagnostics {
         exit(0)
     }
 
+    /// Runs `--features` and exits, if asked: reads "Title<TAB>Artist" lines from standard input,
+    /// finds each song's lyrics and cover, and prints which of OpenLyrics' features they set off —
+    /// counts and names only, never the lyrics.
+    static func runFeaturesIfRequested() {
+        guard CommandLine.arguments.contains("--features") else { return }
+        let songs = AnyIterator { readLine() }.compactMap { line -> (String, String)? in
+            let parts = line.split(separator: "\t").map(String.init)
+            return parts.count >= 2 ? (parts[0], parts[1]) : nil
+        }
+        let semaphore = DispatchSemaphore(value: 0)
+        Task.detached {
+            defer { semaphore.signal() }
+            let service = LyricsService()
+            for (title, artist) in songs {
+                var report = ["\(title) — \(artist)"]
+                let found = await service.lookup(TrackQuery(title: title, artist: artist, album: "", duration: nil),
+                                                 using: Set(LyricsProviderID.allCases))
+                if let cover = await ArtworkLookup.artwork(artist: artist, album: "", title: title),
+                   let colors = ColorExtractor.extract(fromImageData: cover) {
+                    report.append("cover: \(colors.source), \(colors.accents.count) colors")
+                }
+                guard case .found(let lyrics) = found, lyrics.isSynced else {
+                    print((report + ["no synced lyrics"]).joined(separator: " | "))
+                    continue
+                }
+                report.append(lyrics.kind == .wordSynced ? "word-timed" : "line-timed")
+                let scenes = SceneDirector.script(for: lyrics, track: .init(title: title, artist: artist))
+                var kinds: [String: Int] = [:]
+                for event in scenes.events {
+                    let name: String = switch event.kind {
+                    case .vehicle(let vehicle): "vehicle \(vehicle.glyph)"
+                    case .flag(let flag): "flag \(flag)"
+                    default: "\(event.kind)"
+                    }
+                    kinds[name, default: 0] += 1
+                }
+                if EasterEggs.match(title: title, artist: artist) != nil { report.append("EASTER EGG") }
+                if !kinds.isEmpty { report.append("effects: " + kinds.sorted { $0.key < $1.key }.map { "\($0.key)×\($0.value)" }.joined(separator: " ")) }
+                let chat = ChatScript(lyrics: lyrics)
+                let places = Set(chat.messages.compactMap(\.place))
+                let tapbacks = chat.messages.compactMap(\.tapback).map { "\($0)" }
+                let effects = chat.messages.compactMap(\.effect).map(\.rawValue)
+                report.append("chat: \(chat.messages.filter { $0.side == .sent }.count)/\(chat.messages.count) sent, "
+                    + "\(chat.messages.filter { $0.replyTo != nil }.count) replies, tapbacks [\(tapbacks.joined(separator: " "))], "
+                    + "effects [\(effects.joined(separator: ", "))], places [\(places.sorted().joined(separator: "; "))]")
+                let words = lyrics.lines.flatMap(\.words)
+                let icons = words.filter { WordIcons.icon(for: $0.text) != nil }.count
+                report.append("icons \(words.isEmpty ? 0 : 100 * icons / words.count)%")
+                print(report.joined(separator: " | "))
+            }
+        }
+        semaphore.wait()
+        exit(0)
+    }
+
     /// Runs `--snapshot <directory>` and exits, if asked: renders the overlay with the demo lyrics
     /// at a few moments, on the desktop and lock-screen layouts, into PNGs over a sample backdrop.
     /// (Offscreen rendering can't draw the desktop's frosted backdrop; a dark tint stands in.)

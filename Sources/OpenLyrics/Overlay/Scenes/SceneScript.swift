@@ -323,7 +323,10 @@ enum EasterEggs {
         let cleaned = TrackMatcher.normalize(TrackMatcher.cleanTitle(bare.isEmpty ? title : bare))
         let credit = TrackMatcher.normalize(artist)
         return rules.first { rule in
-            guard cleaned == TrackMatcher.normalize(rule.title) else { return false }
+            // The title itself, or repeated ("Let It Snow! Let It Snow! Let It Snow!").
+            let name = TrackMatcher.normalize(rule.title)
+            guard cleaned == name || (cleaned.hasPrefix(name + " ")
+                && cleaned.replacingOccurrences(of: name, with: "").trimmingCharacters(in: .whitespaces).isEmpty) else { return false }
             return rule.artist.map { credit.contains(TrackMatcher.normalize($0)) } ?? true
         }?.egg
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 — 2026-12-04
+
+- Easter eggs now match titles that repeat themselves, such as "Let It Snow! Let It Snow! Let It
+  Snow!", so snow falls through it.
+- `--features` reads "Title<TAB>Artist" lines and prints which effects, vehicles, easter eggs,
+  iMessage places, tapbacks and bubble effects each song sets off (never the lyrics).
+
 ## 0.7.0 — 2026-12-04
 
 - **iMessage style.** The song as a text conversation:
