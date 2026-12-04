@@ -136,10 +136,17 @@ enum Diagnostics {
                              baseSize: Settings.TextSize.medium.pointSize * style.sizeFactor, beat: .none)
         }
         let demoScript = StyleScript(lyrics: demoLyrics, scenes: .empty)
-        for style in KineticStyle.allCases where style != .stack {
+        for style in KineticStyle.allCases where style != .stack && style != .imessage {
             for time in [2.3, 6.2, 11.3, 14.2] {
                 save(stage(style, demoLyrics, demoScript, [], at: time), width: 1000, height: 520, name: String(format: "\(style.rawValue)-%05.2f", time))
             }
+        }
+        let chat = DemoContent.chatLyrics
+        let chatScenes = SceneDirector.script(for: chat, track: .init(title: "Texts", artist: "OpenLyrics Demo"))
+        let chatScript = StyleScript(lyrics: chat, scenes: chatScenes)
+        for time in [0.6, 2.2, 7.6, 10.0, 13.0, 15.9, 19.6, 21.6, 23.5, 26.6] {
+            save(stage(.imessage, chat, chatScript, chatScenes.active(at: time), at: time), width: 1000, height: 560,
+                 name: String(format: "imessage-%05.2f", time))
         }
         // The effects, on lyrics written to set them off, under a title with an easter egg.
         let script = SceneDirector.script(for: sceneLyrics, track: .init(title: "Viva la Vida", artist: "OpenLyrics Demo"))

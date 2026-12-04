@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The moving word styles, shared by the Mac and the iPad.
 enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
-    case stack, lens, globe, constellation, wave, spotlight
+    case stack, lens, globe, constellation, wave, spotlight, imessage
 
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .imessage ? "iMessage" : rawValue.capitalized }
 
     /// Base word size, relative to the Text Size setting.
     var sizeFactor: CGFloat {
@@ -14,6 +14,8 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .wave: 1.6
         case .stack, .spotlight: 2.2
         case .constellation: 2.5
+        // For iMessage, the message text size.
+        case .imessage: 0.78
         }
     }
 
@@ -25,6 +27,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .constellation: 5
         case .wave: 4.6
         case .spotlight: 3.6
+        case .imessage: 15
         }
     }
 }
@@ -44,6 +47,8 @@ struct StyleScript: Sendable {
     var chapters: [Chapter] = []
     /// The constellations that bridges set off in the other styles, by start time.
     var bridges: [TimeInterval: [ConstellationNode]] = [:]
+    /// The song as a conversation, for the iMessage style.
+    var chat = ChatScript.empty
 
     static let empty = StyleScript()
 
@@ -62,6 +67,7 @@ struct StyleScript: Sendable {
             bridges[event.start] = ConstellationLayout.nodes(for: event, in: lyrics)
         }
         chapters = Self.chapters(of: lyrics)
+        chat = ChatScript(lyrics: lyrics)
     }
 
     private static func chapters(of lyrics: Lyrics) -> [Chapter] {
@@ -103,7 +109,7 @@ struct KineticStageView: View {
     var beat: Beat
 
     var body: some View {
-        let bridge = style == .constellation ? nil : events.first { $0.kind == .constellation }
+        let bridge = style == .constellation || style == .imessage ? nil : events.first { $0.kind == .constellation }
         let stars = bridge.flatMap { script.bridges[$0.start] }
         let takeover = stars == nil ? 0 : (bridge?.envelope(at: time ?? 0) ?? 0)
         let handoff = ConstellationLayout.handoff(takeover)
@@ -117,7 +123,8 @@ struct KineticStageView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: baseSize * style.height)
-        .modifier(SceneLayers(events: events, time: time ?? 0, baseSize: baseSize, colors: colors))
+        // iMessage's base size is its text size; its effects are drawn at a word style's scale.
+        .modifier(SceneLayers(events: events, time: time ?? 0, baseSize: style == .imessage ? baseSize * 2.8 : baseSize, colors: colors))
     }
 
     @ViewBuilder
@@ -133,6 +140,8 @@ struct KineticStageView: View {
             warped(GlobeLayout.words(on: script.page, starts: script.starts, at: time), GlobeConfig.warp)
         case .wave:
             warped(WaveLayout.words(in: lyrics, at: time), WaveConfig.warp(at: time))
+        case .imessage:
+            ChatView(chat: script.chat, time: time, colors: colors, size: baseSize, beat: beat)
         case .constellation:
             if let chapter = script.chapter(at: time) {
                 // Quick at the start, so a constellation's first word isn't missed.

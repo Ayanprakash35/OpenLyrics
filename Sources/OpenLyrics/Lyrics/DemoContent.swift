@@ -49,4 +49,27 @@ enum DemoContent {
         PaletteColor(red: 0.30, green: 0.62, blue: 1.0),
         PaletteColor(red: 0.20, green: 0.80, blue: 0.82),
     ]
+
+    /// Lyrics written to show off the iMessage style: a question, a place, a repeated line that
+    /// becomes your side and a reply, a whisper, a secret and a birthday.
+    static let chatLyrics: Lyrics = timed([
+        (1.0, "Hey are you up tonight?"),
+        (4.5, "I keep thinking of the city lights"),
+        (8.0, "Meet me down in Paris when it rains"),
+        (11.5, "Always on my mind, always on my mind"),
+        (15.0, "Whisper that you'll stay until the morning"),
+        (18.5, "I know a secret nobody can see"),
+        (22.0, "Always on my mind, always on my mind"),
+        (25.5, "Happy birthday to you, my love"),
+    ], duration: 30)
+
+    private static func timed(_ lines: [(TimeInterval, String)], duration: TimeInterval) -> Lyrics {
+        var raw: [LyricLine] = []
+        for (index, (start, text)) in lines.enumerated() {
+            let end = index + 1 < lines.count ? lines[index + 1].0 - 0.6 : start + 3
+            let words = WordTiming.estimate(WordTiming.tokenize(text), start: start, end: end)
+            raw.append(LyricLine(start: start, end: end, words: words, hasWordTiming: !words.isEmpty))
+        }
+        return Lyrics.synced(lines: raw, source: "OpenLyrics demo", duration: duration)!
+    }
 }

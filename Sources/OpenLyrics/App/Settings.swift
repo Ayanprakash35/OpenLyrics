@@ -55,13 +55,15 @@ final class Settings: ObservableObject {
         case wave
         /// One huge word at a time.
         case spotlight
+        /// The song as a text conversation.
+        case imessage
         /// One line at a time, filling word by word.
         case lines
 
         /// The moving style this is; nil for Lines.
         var kinetic: KineticStyle? { KineticStyle(rawValue: rawValue) }
 
-        var title: String { rawValue.capitalized }
+        var title: String { kinetic?.title ?? rawValue.capitalized }
     }
 
     /// How the colors spread over the words.

@@ -48,7 +48,7 @@ colors come from the album cover, and everything bounces gently on the beat.
 It's at its best on the **lock screen**: lock your Mac with music playing and the lyrics keep going
 over your wallpaper, with the display kept awake until the song's done.
 
-- **Seven styles** — Stack, Lens, Globe, Constellation, Wave, Spotlight and Lines.
+- **Eight styles** — Stack, Lens, Globe, Constellation, Wave, Spotlight, iMessage and Lines.
 - **Over 1,400 icon words** — SF Symbols in the album's colors, plus emoji where no symbol fits.
 - **Colors from the cover** — every word its own color, or blended gradients; or pick your own.
 - **Bounces to the beat** — from the singing's timing, or from your Mac's sound output.
@@ -74,6 +74,11 @@ over your wallpaper, with the display kept awake until the song's done.
 | :---: | :---: | :---: |
 | <img src="docs/images/constellation.png" width="260"> | <img src="docs/images/wave.png" width="260"> | <img src="docs/images/spotlight.png" width="260"> |
 | Every word a star, joined to the ones before, branching out; a new constellation every few lines. | The line on a rippling ribbon, each word hopping into its box as it's sung. | One huge word at a time, slamming in as it's sung. |
+
+| iMessage |
+| :---: |
+| <img src="docs/images/imessage.png" width="420"> |
+| The song as a text conversation. Their lines arrive as gray bubbles that type in word by word after a "•••"; lines the song repeats are yours, typed into the message field and sent up in the album's color, then Delivered and Read. Places become Maps cards, a repeated line quotes where it first came up, and the words bring tapbacks (❤️ HA HA ‼ ?), Slam, Loud, Gentle and Invisible Ink, and balloons for birthdays. |
 
 **Lines** is the classic look: a line fills word by word, with the next line underneath.
 
@@ -151,7 +156,7 @@ and whether lyrics were found.
 
 | Item | What it does |
 | --- | --- |
-| Style | Stack, Lens, Globe, Constellation, Wave, Spotlight or Lines |
+| Style | Stack, Lens, Globe, Constellation, Wave, Spotlight, iMessage or Lines |
 | Colors | Auto Sync with Album; each word its own color or blended; or your own three colors |
 | Text Size | Small, Medium, Large, Huge |
 | Show Icons | Icons beside the words that have one |

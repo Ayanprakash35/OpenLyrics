@@ -110,6 +110,9 @@ struct LyricsOverlayView: View {
             starts = lyrics.lines[index].words.map(\.start) + (index + 1 < lyrics.lines.count ? [lyrics.lines[index + 1].start] : [])
         case .lines:
             starts = session.lyrics?.lines.map(\.start) ?? []
+        case .imessage:
+            // Typing, sending and tapbacks move between the words too.
+            starts = (session.styleScript.starts + session.styleScript.chat.events).sorted()
         default:
             starts = session.styleScript.starts
         }

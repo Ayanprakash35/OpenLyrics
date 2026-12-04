@@ -28,14 +28,14 @@ struct SceneView: View {
     /// Scenes that move across the screen and look choppy at the calm frame rate.
     static func needsFastFrames(_ kind: SceneKind) -> Bool {
         switch kind {
-        case .vehicle, .flag, .confetti, .flash: true
+        case .vehicle, .flag, .confetti, .flash, .balloons: true
         default: false
         }
     }
 
     static func layer(of kind: SceneKind) -> Layer {
         switch kind {
-        case .vehicle, .flag, .confetti, .flash: .front
+        case .vehicle, .flag, .confetti, .flash, .balloons: .front
         default: .behind
         }
     }
@@ -49,6 +49,7 @@ struct SceneView: View {
         case .stars: drawStars(event.seed, strength, &context, size)
         case .money: drawFalling(glyph: "💸", count: 14, seed: event.seed, strength: strength, &context, size)
         case .confetti: drawConfetti(event.seed, age: age, &context, size)
+        case .balloons: drawBalloons(event.seed, age: age, strength: strength, &context, size)
         case .embers: drawEmbers(event.seed, strength, &context, size)
         case .flash: drawFlash(age: age, &context, size)
         case .flag(let glyph): drawFlag(glyph, age: age, strength: strength, &context, size)
@@ -214,6 +215,36 @@ struct SceneView: View {
             piece.rotate(by: .radians(age * (4 + 8 * u(3)) + u(4) * 6.3))
             let w = baseSize * 0.07, h = baseSize * 0.15
             piece.fill(Path(CGRect(x: -w / 2, y: -h / 2, width: w, height: h)), with: .color(palette[index % palette.count]))
+        }
+    }
+
+    private func drawBalloons(_ seed: UInt64, age: TimeInterval, strength: Double, _ context: inout GraphicsContext, _ size: CGSize) {
+        let palette = accent + [Color(red: 1, green: 0.3, blue: 0.4), Color(red: 1, green: 0.8, blue: 0.3)]
+        for index in 0..<12 {
+            let u = { (salt: UInt64) in Self.unit(seed, index, salt) }
+            let rise = (age - u(1) * 0.8) / (2.6 + 1.4 * u(2))
+            guard rise > 0, rise < 1.2 else { continue }
+            let radius = baseSize * (0.45 + 0.25 * CGFloat(u(3)))
+            let x = CGFloat(u(4)) * size.width + CGFloat(sin(age * 1.3 + u(5) * 6.3)) * baseSize * 0.4
+            let y = size.height + radius * 2.5 - CGFloat(rise) * (size.height + radius * 5)
+            let color = palette[index % palette.count]
+            var string = Path()
+            string.move(to: CGPoint(x: x, y: y + radius * 1.15))
+            string.addCurve(to: CGPoint(x: x, y: y + radius * 3.2), control1: CGPoint(x: x - radius * 0.4, y: y + radius * 1.9),
+                            control2: CGPoint(x: x + radius * 0.4, y: y + radius * 2.5))
+            var layer = context
+            layer.opacity = strength
+            layer.stroke(string, with: .color(.white.opacity(0.5)), lineWidth: 1)
+            let body = CGRect(x: x - radius * 0.85, y: y - radius, width: radius * 1.7, height: radius * 2.1)
+            layer.fill(Path(ellipseIn: body), with: .radialGradient(Gradient(colors: [color.opacity(0.95), color.opacity(0.75)]),
+                                                                     center: CGPoint(x: x - radius * 0.3, y: y - radius * 0.4), startRadius: 0, endRadius: radius * 1.6))
+            layer.fill(Path(ellipseIn: CGRect(x: x - radius * 0.45, y: y - radius * 0.65, width: radius * 0.35, height: radius * 0.5)), with: .color(.white.opacity(0.35)))
+            var knot = Path()
+            knot.move(to: CGPoint(x: x, y: y + radius * 1.05))
+            knot.addLine(to: CGPoint(x: x - radius * 0.15, y: y + radius * 1.25))
+            knot.addLine(to: CGPoint(x: x + radius * 0.15, y: y + radius * 1.25))
+            knot.closeSubpath()
+            layer.fill(knot, with: .color(color))
         }
     }
 

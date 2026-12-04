@@ -144,6 +144,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             case .constellation: "sparkles"
             case .wave: "water.waves"
             case .spotlight: "light.max"
+            case .imessage: "message.fill"
             case .lines: "text.alignleft"
             }
         })

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — 2026-12-04
+
+- **iMessage style.** The song as a text conversation:
+  - Their lines arrive as gray bubbles that type in word by word after a "•••".
+  - Lines the song repeats (its chorus) are yours: typed into the message field at the bottom,
+    then sent up in the album's color, marked Delivered and then Read.
+  - A place in the lyrics becomes a Maps card with the place under the line; a song that names
+    nowhere still shares one location.
+  - A repeated line far enough from its first appearance quotes it, as an inline reply.
+  - Tapbacks from the words: ❤️ for love, HA HA, ‼ and ? for lines ending in them, 👍 for yeah.
+  - Bubble effects: Slam when your chorus answers theirs, Loud for shouted lines, Gentle for
+    whispers, Invisible Ink for secrets (the words show through the specks as they're sung).
+- **Balloons** float up when a song says "birthday", in every style.
+
 ## 0.6.0 — 2026-12-03
 
 - **Lens is a real fisheye.** It used to scale and tilt whole words. Now the letters themselves

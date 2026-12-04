@@ -14,6 +14,8 @@ enum SceneKind: Hashable, Sendable {
     case money
     /// A burst of confetti in the album's colors.
     case confetti
+    /// Balloons floating up, as Messages sends with "Happy birthday".
+    case balloons
     /// Sparks rising, as from a fire below.
     case embers
     /// A lightning flash.
@@ -164,6 +166,7 @@ enum SceneDirector {
                 guard word.start - (lastByKind[kind] ?? -.infinity) >= SceneConfig.cooldown else { continue }
                 let end: TimeInterval = switch kind {
                 case .confetti: word.start + 2.8
+                case .balloons: word.start + 5
                 case .flash: word.start + 0.9
                 default: max(line.end + SceneConfig.lineTail, word.start + SceneConfig.minimumEffect)
                 }
@@ -188,7 +191,8 @@ enum WordEffects {
         ("heart hearts heartbeat", .hearts),
         ("stars starlight stardust constellation galaxy taare sitare estrellas étoiles 星", .stars),
         ("money cash dollars racks bands rich millionaire paisa dinero", .money),
-        ("party celebrate celebration confetti birthday fiesta", .confetti),
+        ("party celebrate celebration confetti fiesta", .confetti),
+        ("birthday balloon balloons", .balloons),
         ("fire flame flames burn burning blaze inferno aag fuego", .embers),
         ("thunder lightning thunderstorm", .flash),
         ("bridge bridges", .constellation),
