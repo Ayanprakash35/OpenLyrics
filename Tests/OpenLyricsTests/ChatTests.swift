@@ -12,19 +12,30 @@ struct ChatTests {
         chat.messages.first { $0.text.contains(text) }
     }
 
-    @Test func repeatedLinesAreYoursTheRestTheirs() {
-        #expect(message(containing: "Always on my mind")?.side == .sent)
-        #expect(message(containing: "city lights")?.side == .received)
+    @Test func theTwoSidesTakeTurns() {
+        let sides = chat.messages.map(\.side)
+        #expect(sides.contains(.sent) && sides.contains(.received))
+        var run = 1
+        for (previous, side) in zip(sides, sides.dropFirst()) {
+            run = side == previous ? run + 1 : 1
+            #expect(run <= ChatConfig.longestRun)
+        }
     }
 
     @Test func theirMessagesAreTypedFirstAndYoursSentWhenSung() throws {
-        let theirs = try #require(message(containing: "city lights"))
+        let theirs = try #require(chat.messages.dropFirst().first { $0.side == .received && $0.page == 0 })
         let typing = try #require(theirs.typingFrom)
         #expect(typing < theirs.line.start && theirs.line.start - typing <= ChatConfig.typingLead)
         #expect(theirs.appears == theirs.line.start)
-        let yours = try #require(message(containing: "Always on my mind"))
+        let yours = try #require(chat.messages.first { $0.side == .sent })
         #expect(yours.typingFrom == nil)
         #expect(yours.appears == yours.line.end)
+    }
+
+    @Test func theThreadClearsEveryFewMessages() {
+        for page in Set(chat.messages.map(\.page)) {
+            #expect(chat.messages.filter { $0.page == page }.count <= ChatConfig.pageSize)
+        }
     }
 
     @Test func placesBecomeMapsCards() {

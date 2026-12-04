@@ -101,10 +101,10 @@ struct SceneTests {
         ]
         let result = script(lines)
         let constellation = try #require(result.events.first { $0.kind == .constellation })
-        #expect(constellation.start == 3)
-        // It spans the line it starts in and the next two.
-        #expect(constellation.end == lines[2].end)
-        #expect(result.constellation(at: 6)?.start == 3)
+        // Whole lines: from the start of the bridge's line until the fourth line begins.
+        #expect(constellation.start == lines[0].start)
+        #expect(constellation.end > lines[2].end && constellation.end < lines[3].start)
+        #expect(result.constellation(at: 6)?.start == lines[0].start)
         #expect(result.constellation(at: 14) == nil)
     }
 

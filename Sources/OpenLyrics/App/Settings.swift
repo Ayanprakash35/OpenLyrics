@@ -43,20 +43,10 @@ final class Settings: ObservableObject {
     }
 
     enum Style: String, CaseIterable, Sendable {
-        /// Words pile into a wall, one per row; the sung word in its highlight box.
-        case stack
-        /// The song's words on a drum under a lens; the sung word closest to the glass.
-        case lens
-        /// The lyrics printed on a ball that turns to the sung word.
-        case globe
-        /// Every word a star, joined to the ones before.
-        case constellation
-        /// The line on a rippling ribbon.
-        case wave
-        /// One huge word at a time.
-        case spotlight
-        /// The song as a text conversation.
-        case imessage
+        case stack, lens, visual, fisheyeVisual
+        case codestyle, codestyleVisual, branches, web, constellation
+        case imessage, money, map, notifications
+        case globe, wave, spotlight
         /// One line at a time, filling word by word.
         case lines
 

@@ -191,17 +191,27 @@ enum Diagnostics {
                              baseSize: Settings.TextSize.medium.pointSize * style.sizeFactor, beat: .none)
         }
         let demoScript = StyleScript(lyrics: demoLyrics, scenes: .empty)
-        for style in KineticStyle.allCases where style != .stack && style != .imessage {
+        for style in KineticStyle.allCases where style != .stack && style.category != .native {
             for time in [2.3, 6.2, 11.3, 14.2] {
                 save(stage(style, demoLyrics, demoScript, [], at: time), width: 1000, height: 520, name: String(format: "\(style.rawValue)-%05.2f", time))
             }
         }
         let chat = DemoContent.chatLyrics
+        // Real maps load from MapKit; give them a few seconds before drawing.
+        for place in ChatScript(lyrics: chat).messages.compactMap(\.place) { _ = MapSnapshots.shared.card(for: place) }
+        MapSnapshots.shared.loadCity()
+        let deadline = Date().addingTimeInterval(12)
+        while Date() < deadline, MapSnapshots.shared.city == nil || MapSnapshots.shared.cards.isEmpty {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        print("maps: \(MapSnapshots.shared.cards.count) cards, city \(MapSnapshots.shared.city == nil ? "missing" : "loaded")")
         let chatScenes = SceneDirector.script(for: chat, track: .init(title: "Texts", artist: "OpenLyrics Demo"))
         let chatScript = StyleScript(lyrics: chat, scenes: chatScenes)
-        for time in [0.6, 2.2, 7.6, 10.0, 13.0, 15.9, 19.6, 21.6, 23.5, 26.6] {
-            save(stage(.imessage, chat, chatScript, chatScenes.active(at: time), at: time), width: 1000, height: 560,
-                 name: String(format: "imessage-%05.2f", time))
+        for style in [KineticStyle.imessage, .money, .map, .notifications] {
+            for time in [2.2, 7.6, 10.0, 13.0, 15.9, 19.6, 21.6, 26.6] {
+                save(stage(style, chat, chatScript, chatScenes.active(at: time), at: time), width: 1000, height: style == .map ? 620 : 560,
+                     name: String(format: "\(style.rawValue)-%05.2f", time))
+            }
         }
         // The effects, on lyrics written to set them off, under a title with an easter egg.
         let script = SceneDirector.script(for: sceneLyrics, track: .init(title: "Viva la Vida", artist: "OpenLyrics Demo"))

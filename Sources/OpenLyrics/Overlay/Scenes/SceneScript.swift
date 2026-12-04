@@ -95,7 +95,7 @@ enum SceneConfig {
     /// Lines a constellation spans, counting the one that starts it. Sane range: 2–5.
     static let constellationLines = 3
     /// Longest a constellation lasts. Sane range: 6–20.
-    static let constellationMaximum: TimeInterval = 13
+    static let constellationMaximum: TimeInterval = 20
     /// Seconds a flag stays up. Sane range: 2–8.
     static let flagDuration: TimeInterval = 4.5
     /// The area effects cover around the lyrics, in multiples of the base font size.
@@ -155,9 +155,13 @@ enum SceneDirector {
                 guard let kind = WordEffects.effect(for: word.text) else { continue }
                 if kind == .constellation {
                     guard word.start > constellationUntil else { continue }
-                    let lastLine = sungLines[min(position + SceneConfig.constellationLines - 1, sungLines.count - 1)].element
-                    let end = min(lastLine.end, word.start + SceneConfig.constellationMaximum)
-                    add(.constellation, word.start, end)
+                    // Whole lines: from the start of the bridge's line to where the line after the
+                    // last one begins, so it never cuts off mid-line.
+                    let last = min(position + SceneConfig.constellationLines - 1, sungLines.count - 1)
+                    let lastLine = sungLines[last].element
+                    let after = last + 1 < sungLines.count ? sungLines[last + 1].element.start : lastLine.end + 1
+                    let end = min(after - 0.05, line.start + SceneConfig.constellationMaximum)
+                    add(.constellation, line.start, max(end, lastLine.end))
                     constellationUntil = end
                     continue
                 }

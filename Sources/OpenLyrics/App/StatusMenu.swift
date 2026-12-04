@@ -145,6 +145,14 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             case .wave: "water.waves"
             case .spotlight: "light.max"
             case .imessage: "message.fill"
+            case .visual: "photo.stack"
+            case .fisheyeVisual: "circle.circle.fill"
+            case .codestyle, .codestyleVisual: "chevron.left.forwardslash.chevron.right"
+            case .branches: "point.3.connected.trianglepath.dotted"
+            case .web: "circle.hexagongrid"
+            case .money: "dollarsign.circle"
+            case .map: "map"
+            case .notifications: "app.badge"
             case .lines: "text.alignleft"
             }
         })

@@ -65,7 +65,7 @@ struct WordChip: View {
     private var own: LyricColors.Resolved { colors.resolved(slot: word.colorSlot) }
 
     private var label: some View {
-        Text(word.text).font(.system(size: size, weight: .bold))
+        Text(word.text).font(LyricFont.current.font(size: size))
     }
 
     private var boxedText: some View {

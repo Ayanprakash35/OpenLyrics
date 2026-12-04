@@ -25,20 +25,20 @@ enum GlyphOutlines {
     private static let cache = OSAllocatedUnfairLock<[String: GlyphOutline]>(initialState: [:])
 
     static func outline(for text: String) -> GlyphOutline {
-        if let known = cache.withLock({ $0[text] }) { return known }
-        let made = make(text)
+        let font = LyricFont.current
+        let key = "\(font.rawValue)|\(text)"
+        if let known = cache.withLock({ $0[key] }) { return known }
+        let made = make(text, font: font)
         cache.withLock { cache in
             if cache.count >= capacity { cache.removeAll() }
-            cache[text] = made
+            cache[key] = made
         }
         return made
     }
 
-    private static func make(_ text: String) -> GlyphOutline {
+    private static func make(_ text: String, font face: LyricFont) -> GlyphOutline {
         let size: CGFloat = 100
-        guard let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil) else {
-            return GlyphOutline(elements: [], width: 0)
-        }
+        let font = face.ctFont(size: size)
         let attributed = NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
         let line = CTLineCreateWithAttributedString(attributed)
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
