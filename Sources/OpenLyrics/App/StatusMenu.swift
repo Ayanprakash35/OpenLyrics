@@ -92,9 +92,9 @@ struct NowPlayingCard: View {
     }
 }
 
-/// The menu-bar icon and its menu: a now-playing card, then the settings grouped by what they
-/// change — how lyrics look, where they show, and the lyrics themselves. Rebuilt each time it
-/// opens, so it always shows the current state.
+/// The menu-bar icon and its menu: a now-playing card, the window, your pinned styles and a few
+/// quick switches. Every other setting lives in the window. Rebuilt each time it opens, so it
+/// always shows the current state.
 @MainActor
 final class StatusMenuController: NSObject, NSMenuDelegate {
     private let coordinator: LyricsCoordinator
@@ -138,7 +138,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem("Open OpenLyrics…", symbol: "macwindow", key: ",") { [weak self] in self?.openWindow() })
         menu.addItem(.separator())
 
-        // The styles you've pinned in the window, to switch mid-song.
+        // The styles you've pinned in the window, to switch mid-song. Everything else is in the window.
         menu.addItem(.sectionHeader(title: "Styles"))
         if settings.pinnedStyles.isEmpty {
             let hint = NSMenuItem(title: "Pin styles in the window to switch from here", action: nil, keyEquivalent: "")
@@ -151,47 +151,19 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 self?.settings.mixEnabled = false
             })
         }
-        let mixItem = toggle(settings.mixStyles.count > 1 ? "Mix \(settings.mixStyles.count) Styles" : "Mix Styles (pick them in the window)",
-                             symbol: "shuffle", \.mixEnabled)
-        mixItem.isEnabled = settings.mixStyles.count > 1
-        menu.addItem(mixItem)
-        if settings.mixEnabled {
-            menu.addItem(choice("Switch", symbol: "timer", Settings.MixInterval.allCases, \.mixEvery, title: \.title))
+        if settings.mixStyles.count > 1 {
+            menu.addItem(toggle("Mix \(settings.mixStyles.count) Styles", symbol: "shuffle", \.mixEnabled))
         }
-        menu.addItem(ActionItem("All Styles…", symbol: "square.grid.2x2") { [weak self] in self?.openWindow() })
         menu.addItem(.separator())
 
-        let lockAvailable = coordinator.lockScreenAvailable
-        menu.addItem(toggle("Keep Screen Awake", symbol: "sun.max", \.keepAwakeWhenLocked))
-        let lockItem = toggle(lockAvailable ? "Lyrics on Lock Screen" : "Lock Screen (unavailable)", symbol: "lock.display", \.showOnLockScreen)
-        lockItem.isEnabled = lockAvailable
+        let lockItem = toggle("Lyrics on Lock Screen", symbol: "lock.display", \.showOnLockScreen)
+        lockItem.isEnabled = coordinator.lockScreenAvailable
         menu.addItem(lockItem)
-        menu.addItem(toggle("Show While Unlocked", symbol: "macwindow", \.showOnDesktop))
-        menu.addItem(choice("Text Size", symbol: "textformat.size", Settings.TextSize.allCases, \.textSize, title: \.title))
-        menu.addItem(displayMenu())
-        menu.addItem(.separator())
-
-        menu.addItem(.sectionHeader(title: "Lyrics"))
-        menu.addItem(timingMenu())
+        menu.addItem(toggle("Show While Unlocked", symbol: "desktopcomputer", \.showOnDesktop))
         menu.addItem(ActionItem("Reload Lyrics", symbol: "arrow.clockwise", key: "r", enabled: session.track != nil) { [weak self] in
             self?.coordinator.reloadLyrics(bypassCache: true)
         })
-        menu.addItem(ActionItem("Preview Lock Screen", symbol: "eye", enabled: lockAvailable && session.hasSyncedLyrics) { [weak self] in
-            self?.coordinator.previewLockScreen()
-        })
-        menu.addItem(setMenu("Sources", symbol: "network", LyricsProviderID.allCases, \.providers, title: \.displayName))
-        menu.addItem(setMenu("Players", symbol: "music.note.list", NowPlayingMonitor.Player.allCases, \.players, title: \.displayName))
         menu.addItem(.separator())
-
-        menu.addItem(ActionItem("Open at Login", symbol: "power", checked: LaunchAtLogin.state == .enabled) {
-            LaunchAtLogin.setEnabled(LaunchAtLogin.state != .enabled)
-        })
-        menu.addItem(ActionItem("Clear Lyrics Cache", symbol: "trash") { [weak self] in
-            self?.coordinator.clearLyricsCache()
-        })
-        menu.addItem(ActionItem("OpenLyrics \(AppInfo.version) on GitHub", symbol: "chevron.left.forwardslash.chevron.right") {
-            NSWorkspace.shared.open(AppInfo.repositoryURL)
-        })
         menu.addItem(ActionItem("Quit OpenLyrics", symbol: "xmark.circle", key: "q") {
             NSApp.terminate(nil)
         })
@@ -314,77 +286,5 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             guard let self else { return }
             self.settings[keyPath: keyPath].toggle()
         }
-    }
-
-    private func submenuItem(_ title: String, symbol: String) -> (NSMenuItem, NSMenu) {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        let submenu = NSMenu()
-        submenu.autoenablesItems = false
-        item.submenu = submenu
-        return (item, submenu)
-    }
-
-    private func choice<Value: Equatable>(
-        _ title: String, symbol: String, _ values: [Value], _ keyPath: ReferenceWritableKeyPath<Settings, Value>,
-        title name: (Value) -> String, symbolFor valueSymbol: ((Value) -> String)? = nil
-    ) -> NSMenuItem {
-        let (item, submenu) = submenuItem(title, symbol: symbol)
-        for value in values {
-            submenu.addItem(ActionItem(name(value), symbol: valueSymbol?(value), checked: settings[keyPath: keyPath] == value) { [weak self] in
-                self?.settings[keyPath: keyPath] = value
-            })
-        }
-        return item
-    }
-
-    private func setMenu<Value: Hashable>(
-        _ title: String, symbol: String, _ values: [Value], _ keyPath: ReferenceWritableKeyPath<Settings, Set<Value>>,
-        title name: (Value) -> String
-    ) -> NSMenuItem {
-        let (item, submenu) = submenuItem(title, symbol: symbol)
-        for value in values {
-            submenu.addItem(ActionItem(name(value), checked: settings[keyPath: keyPath].contains(value)) { [weak self] in
-                guard let self else { return }
-                if self.settings[keyPath: keyPath].contains(value) {
-                    self.settings[keyPath: keyPath].remove(value)
-                } else {
-                    self.settings[keyPath: keyPath].insert(value)
-                }
-            })
-        }
-        return item
-    }
-
-    private func displayMenu() -> NSMenuItem {
-        let (item, submenu) = submenuItem("Display", symbol: "display")
-        submenu.addItem(ActionItem("Main Display", checked: settings.displayID == 0) { [weak self] in
-            self?.settings.displayID = 0
-        })
-        submenu.addItem(.separator())
-        for screen in NSScreen.screens {
-            guard let id = screen.displayID else { continue }
-            submenu.addItem(ActionItem(screen.localizedName, checked: settings.displayID == id) { [weak self] in
-                self?.settings.displayID = id
-            })
-        }
-        return item
-    }
-
-    private func timingMenu() -> NSMenuItem {
-        let offset = settings.syncOffset
-        let label = offset == 0 ? "In Sync" : String(format: "%+.2f s", offset)
-        let (item, submenu) = submenuItem("Timing: \(label)", symbol: "timer")
-        submenu.addItem(ActionItem("Show Lyrics Sooner", symbol: "backward", key: "]") { [weak self] in
-            self?.settings.nudgeOffset(by: Settings.offsetStep)
-        })
-        submenu.addItem(ActionItem("Show Lyrics Later", symbol: "forward", key: "[") { [weak self] in
-            self?.settings.nudgeOffset(by: -Settings.offsetStep)
-        })
-        submenu.addItem(.separator())
-        submenu.addItem(ActionItem("Reset Timing", symbol: "arrow.uturn.backward", enabled: offset != 0) { [weak self] in
-            self?.settings.syncOffset = 0
-        })
-        return item
     }
 }

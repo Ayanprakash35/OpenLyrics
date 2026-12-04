@@ -134,7 +134,7 @@ Some words set something off around the lyrics:
 | When a song mentions a bridge, the lyrics branch out into a constellation for a few lines: each word a star, joined to the last. | Particular songs get their own touch — it rains all through *Iris*, and a French flag pops up in *Viva la Vida*, in any version. There are a few more to find. |
 
 Effects are spaced out, so a chorus that says "rain" ten times doesn't drizzle nonstop. Turn them
-all off with **Effects & Easter Eggs** in the menu.
+all off with **Effects and easter eggs** in the window's Look tab.
 
 ## Install
 
@@ -188,10 +188,10 @@ in the Dock.
 
 ### The menu bar
 
-The menu keeps what you reach for mid-song: the now-playing card, **Open OpenLyrics…**, your pinned
-styles, **Mix** (and how often it switches), **Keep Screen Awake**, **Lyrics on Lock Screen**,
-**Show While Unlocked**, **Text Size** and **Display**, then timing (`⌘[` / `⌘]`), **Reload Lyrics**
-(`⌘R`), Preview Lock Screen, sources, players, Open at Login and Quit.
+The menu is just the quick stuff: the now-playing card, **Open OpenLyrics…** (`⌘,`), your pinned
+styles, **Mix** on or off, **Lyrics on Lock Screen**, **Show While Unlocked**, **Reload Lyrics**
+(`⌘R`) and Quit. Everything else (size, display, timing, sources, players, open at login) is in the
+window.
 
 ## Troubleshooting
 
@@ -215,7 +215,7 @@ for another app recording the screen: the purple indicator in the menu bar, or *
 Privacy & Security › Screen & System Audio Recording**.
 
 **Nothing on the lock screen.** The lock-screen overlay uses a private macOS window-server
-feature. If a macOS update removes it, the menu says *Lock Screen (unavailable)* and the desktop
+feature. If a macOS update removes it, **Lyrics on Lock Screen** is greyed out in the menu and the desktop
 overlay keeps working. If lyrics don't appear above your lock screen, try a higher level and
 relaunch:
 

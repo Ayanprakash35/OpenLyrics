@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 — 2026-12-04
+
+- **A much shorter menu.** Now that the window has every setting, the menu bar keeps only the quick
+  things: the now-playing card, Open OpenLyrics…, your pinned styles, Mix on or off, Lyrics on Lock
+  Screen, Show While Unlocked, Reload Lyrics and Quit.
+
 ## 0.9.1 — 2026-12-04
 
 - **A new app icon.** A stack of word slabs with the newest still dropping onto the pile, made in
