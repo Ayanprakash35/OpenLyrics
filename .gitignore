@@ -14,3 +14,6 @@ DerivedData/
 # macOS
 .DS_Store
 iOS/lock-screen-preview.png
+
+# Icon design work (samples, layers); the shipped icon is Resources/OpenLyrics.icon
+Design/

@@ -12,7 +12,8 @@
 # When 1 or 2 is wanted but can't be used, the build says why and signs ad-hoc rather than
 # failing after compiling.
 #
-# Icons: Resources/AppIcon.icns, Resources/MenuBarIcon.png and Resources/MenuBarIcon@2x.png go into
+# Icons: Resources/OpenLyrics.icon (made in Icon Composer, compiled with actool) or, failing that,
+# Resources/AppIcon.icns. Resources/MenuBarIcon.png and Resources/MenuBarIcon@2x.png go into
 # the bundle when they exist. Scripts/make_icons.sh makes them from your artwork.
 set -euo pipefail
 
@@ -97,7 +98,19 @@ mkdir -p "$APP_DIR/Contents/MacOS"
 cp "$BUILD_DIR/$EXECUTABLE" "$APP_DIR/Contents/MacOS/$EXECUTABLE"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 
-if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
+if [[ -d "$ROOT_DIR/Resources/OpenLyrics.icon" ]]; then
+    # The Icon Composer icon. actool turns it into Assets.car (the Liquid Glass icon on macOS 26)
+    # plus OpenLyrics.icns for older systems.
+    mkdir -p "$APP_DIR/Contents/Resources"
+    ICON_PLIST="$(mktemp -t openlyrics-icon).plist"
+    xcrun actool "$ROOT_DIR/Resources/OpenLyrics.icon" --compile "$APP_DIR/Contents/Resources" \
+        --platform macosx --target-device mac --minimum-deployment-target 14.0 \
+        --app-icon OpenLyrics --output-partial-info-plist "$ICON_PLIST" >/dev/null
+    rm -f "$ICON_PLIST"
+    set_bundle_plist_string CFBundleIconName OpenLyrics
+    set_bundle_plist_string CFBundleIconFile OpenLyrics
+    echo "    App icon: Resources/OpenLyrics.icon"
+elif [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
     add_resource AppIcon.icns
     # The name of the .icns in Contents/Resources, without its extension.
     set_bundle_plist_string CFBundleIconFile AppIcon

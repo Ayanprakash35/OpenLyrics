@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 — 2026-12-04
+
+- **A new app icon.** A stack of word slabs with the newest still dropping onto the pile, made in
+  Icon Composer with Liquid Glass, and its own deeper lilac in dark mode. It's in the Dock while
+  the window is open, in Finder and in the DMG.
+
 ## 0.9.0 — 2026-12-04
 
 - **Mix.** Pick several styles and OpenLyrics switches between them as the song plays: every line,
