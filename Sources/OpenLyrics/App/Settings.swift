@@ -204,6 +204,8 @@ final class Settings: ObservableObject {
     @Published var beatBounce: Bool { didSet { defaults.set(beatBounce, forKey: Key.beatBounce) } }
     /// The track's title and artist above the lyrics on the lock screen.
     @Published var showTrackName: Bool { didSet { defaults.set(showTrackName, forKey: Key.showTrackName) } }
+    /// The lock screen's clock, date and name drawn back over a poster that fills the screen.
+    @Published var posterChrome: Bool { didSet { defaults.set(posterChrome, forKey: Key.posterChrome) } }
     /// Colors from the album artwork; off uses `customColors`.
     @Published var autoColors: Bool { didSet { defaults.set(autoColors, forKey: Key.autoColors) } }
     @Published var colorStyle: ColorStyle { didSet { defaults.set(colorStyle.rawValue, forKey: Key.colorStyle) } }
@@ -277,6 +279,7 @@ final class Settings: ObservableObject {
         pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
+        posterChrome = defaults.object(forKey: Key.posterChrome) as? Bool ?? true
         autoColors = defaults.bool(forKey: Key.autoColors)
         colorStyle = defaults.string(forKey: Key.colorStyle).flatMap(ColorStyle.init) ?? .perWord
         let standard = LyricColors.standard
@@ -352,6 +355,7 @@ final class Settings: ObservableObject {
         static let postersFill = "postersFill"
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
+        static let posterChrome = "posterChrome"
         static let autoColors = "autoColors"
         static let colorStyle = "colorStyle"
         static let lyricColor = "lyricColor"

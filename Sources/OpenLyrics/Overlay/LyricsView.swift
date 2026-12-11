@@ -113,10 +113,15 @@ struct LyricsOverlayView: View {
     private func poster(_ kinetic: KineticStyle, chosen: Settings.Style, time: TimeInterval?) -> some View {
         GeometryReader { proxy in
             let zoom = settings.sizeScale * settings.scale(for: chosen)
-            KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: [], time: time,
-                             icons: settings.showIcons, colors: colors, baseSize: kineticSize(kinetic), beat: beat(at: time),
-                             posterSize: CGSize(width: proxy.size.width * zoom, height: proxy.size.height * zoom))
-                .frame(width: proxy.size.width, height: proxy.size.height)
+            ZStack {
+                KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: [], time: time,
+                                 icons: settings.showIcons, colors: colors, baseSize: kineticSize(kinetic), beat: beat(at: time),
+                                 posterSize: CGSize(width: proxy.size.width * zoom, height: proxy.size.height * zoom))
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                if settings.posterChrome {
+                    PosterLockChrome(style: kinetic, size: proxy.size, caption: shownCaption)
+                }
+            }
         }
         .padding(EdgeInsets(top: -padding.top, leading: -padding.leading, bottom: -padding.bottom, trailing: -padding.trailing))
     }

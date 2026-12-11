@@ -102,6 +102,8 @@ Screens keep Apple's own colors and typeface, whatever you set under Look.
 
 Bigger than the rest: on the lock screen each fills the whole screen, edge to edge, with its own
 background, type and colors. (On the desktop, where they'd cover your windows, they stay a card.)
+The lock screen's date and time, and your picture and name, are drawn back on top in ink that
+suits each poster (**Clock and name over posters** under Screen turns that off).
 
 | Cascade | Cascade Night | Marker |
 | :---: | :---: | :---: |

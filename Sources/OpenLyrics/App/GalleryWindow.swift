@@ -469,6 +469,8 @@ struct GalleryView: View {
         Section("Lock screen") {
             Toggle("Lyrics on the lock screen", isOn: $settings.showOnLockScreen).disabled(!coordinator.lockScreenAvailable)
             Toggle("Track name above them", isOn: $settings.showTrackName)
+            Toggle("Clock and name over posters", isOn: $settings.posterChrome)
+                .help("Posters fill the lock screen; this draws its clock, date and your name back on top.")
             Toggle("Keep the screen awake", isOn: $settings.keepAwakeWhenLocked)
         }
         Section("Desktop") {
@@ -661,10 +663,15 @@ struct GalleryPreview: View {
         if let kinetic = style.kinetic, kinetic.category == .posters {
             // Posters fill the screen, as they do on the lock screen.
             let zoom = settings.sizeScale * settings.scale(for: style)
-            KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,
-                             colors: colors, baseSize: 34, beat: .none,
-                             posterSize: CGSize(width: area.width * zoom, height: area.height * zoom))
-                .frame(width: area.width, height: area.height)
+            ZStack {
+                KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,
+                                 colors: colors, baseSize: 34, beat: .none,
+                                 posterSize: CGSize(width: area.width * zoom, height: area.height * zoom))
+                    .frame(width: area.width, height: area.height)
+                if settings.posterChrome {
+                    PosterLockChrome(style: kinetic, size: area, caption: settings.showTrackName ? "Song Title — Artist" : nil)
+                }
+            }
         } else {
             inner(style, lyrics: lyrics, script: script, time: time, colors: colors,
                   area: CGSize(width: max(1, area.width - inset.leading - inset.trailing), height: max(1, area.height - inset.top - inset.bottom)))

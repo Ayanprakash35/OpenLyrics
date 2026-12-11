@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1 — 2026-12-11
+
+- **The lock screen's clock over posters.** A poster that fills the lock screen now draws the date
+  and time back on top, with the track name under them if that's on, and your picture and name at
+  the bottom, light on the dark posters and dark on the pale ones. **Clock and name over posters**
+  under Screen turns it off.
+
 ## 0.12.0 — 2026-12-11
 
 - **Posters fill the screen.** On the lock screen (and in the window's preview) each poster now
