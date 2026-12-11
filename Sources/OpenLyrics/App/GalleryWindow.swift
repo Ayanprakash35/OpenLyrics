@@ -111,7 +111,7 @@ struct GalleryView: View {
                     Text(AppInfo.version).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 .padding(.top, 34)
-                mixRow
+                mixRows
                 ForEach(KineticStyle.Category.allCases, id: \.self) { category in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
@@ -136,24 +136,55 @@ struct GalleryView: View {
         .background(Color(white: 0.12))
     }
 
-    private var mixRow: some View {
-        Button { selection = .mix } label: {
+    /// The saved mixes, each with its own switch; the one chosen is the one that plays.
+    private var mixRows: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "shuffle")
+                Text("MIXES").tracking(0.8)
+                Spacer()
+                Button { settings.addMix(); selection = .mix } label: { Image(systemName: "plus") }
+                    .buttonStyle(.plain)
+                    .help("New mix")
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 4)
+            ForEach(settings.mixes) { mix in
+                mixRow(mix)
+            }
+        }
+    }
+
+    private func mixRow(_ mix: Settings.Mix) -> some View {
+        let chosen = mix.id == settings.activeMixID
+        let playing = chosen && settings.mixEnabled
+        return Button {
+            settings.activeMixID = mix.id
+            selection = .mix
+        } label: {
             HStack(spacing: 10) {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 26, height: 26)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(LinearGradient(colors: [.pink, .orange, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Mix").font(.system(size: 13, weight: .semibold))
-                    Text(settings.mixEnabled ? "\(settings.mixStyles.count) styles, \(settings.mixEvery.title.lowercased())" : "Off")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(mix.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                    Text("\(mix.styles.count) style\(mix.styles.count == 1 ? "" : "s"), \(mix.every.title.lowercased())")
+                        .font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer()
-                Toggle("", isOn: $settings.mixEnabled).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+                Spacer(minLength: 4)
+                Toggle("", isOn: Binding(get: { playing }, set: { on in
+                    settings.activeMixID = mix.id
+                    settings.mixEnabled = on
+                }))
+                .toggleStyle(.switch).controlSize(.mini).labelsHidden()
             }
-            .padding(8)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(selection == .mix ? Color.white.opacity(0.1) : .clear))
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selection == .mix && chosen ? Color.white.opacity(0.1) : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -175,13 +206,13 @@ struct GalleryView: View {
                     Text("ON").font(.system(size: 9, weight: .bold)).padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Capsule().fill(Color.green.opacity(0.8)))
                 }
-                if settings.mixEnabled {
+                if settings.mixEnabled || selection == .mix {
                     Button { toggleMix(style) } label: {
                         Image(systemName: inMix ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(inMix ? Color.pink : .secondary)
                     }
                     .buttonStyle(.plain)
-                    .help(inMix ? "Take out of the mix" : "Add to the mix")
+                    .help(inMix ? "Take out of \(settings.activeMix.name)" : "Add to \(settings.activeMix.name)")
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
@@ -306,7 +337,17 @@ struct GalleryView: View {
         case .mix:
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Mix").font(.system(size: 22, weight: .bold, design: .rounded))
+                    TextField("Name", text: Binding(get: { settings.activeMix.name }, set: { name in
+                        settings.activeMix.name = name.isEmpty ? "Mix" : name
+                    }))
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .frame(maxWidth: 260)
+                    if settings.mixes.count > 1 {
+                        Button(role: .destructive) { settings.removeMix(settings.activeMixID) } label: { Image(systemName: "trash") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary)
+                            .help("Delete this mix")
+                    }
                     Spacer()
                     Picker("", selection: $settings.mixEvery) {
                         ForEach(Settings.MixInterval.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -316,7 +357,7 @@ struct GalleryView: View {
                     Toggle("Shuffle", isOn: $settings.mixShuffle).toggleStyle(.checkbox)
                     Toggle("On", isOn: $settings.mixEnabled).toggleStyle(.switch)
                 }
-                Text(settings.mixStyles.count < 2 ? "Pick two or more styles with the circles in the list." : "Switches between these, \(settings.mixEvery.title.lowercased()):")
+                Text(settings.mixStyles.count < 2 ? "Pick two or more styles with the circles in the list. Each keeps its own size." : "Switches between these, \(settings.mixEvery.title.lowercased()), each at its own size:")
                     .font(.system(size: 12.5)).foregroundStyle(.secondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -360,9 +401,17 @@ struct GalleryView: View {
         .background(Color(white: 0.12))
     }
 
+    /// Under the sizes: what the per-style size does, or how to get to it.
+    private var typeFooter: String {
+        if case .style(let style) = selection {
+            return "Scale sizes every style; \(style.title) size is for this one alone, and goes with it into a mix."
+        }
+        return "Pick a style in the list to give it a size of its own."
+    }
+
     @ViewBuilder
     private var lookTab: some View {
-        Section("Type") {
+        Section {
             Picker("Font", selection: $settings.font) {
                 ForEach(LyricFont.allCases) { Text($0.title).font($0.font(size: 13)).tag($0) }
             }
@@ -373,6 +422,19 @@ struct GalleryView: View {
                 Slider(value: $settings.sizeScale, in: 0.6...1.6) { Text("Scale") }
                 Button("Reset") { settings.sizeScale = 1 }.controlSize(.small)
             }
+            if case .style(let style) = selection {
+                HStack {
+                    Slider(value: Binding(get: { settings.scale(for: style) }, set: { settings.setScale($0, for: style) }), in: 0.5...1.8) {
+                        Text("\(style.title) size")
+                    }
+                    Button("Reset") { settings.setScale(1, for: style) }.controlSize(.small)
+                        .disabled(settings.scale(for: style) == 1)
+                }
+            }
+        } header: {
+            Text("Type")
+        } footer: {
+            Text(typeFooter).font(.caption).foregroundStyle(.secondary)
         }
         Section {
             Toggle("Match the album cover", isOn: $settings.autoColors)
@@ -594,13 +656,13 @@ struct GalleryPreview: View {
             // Drawn at a size that fits the stage, rather than drawn big and scaled down.
             let wide = kinetic.category == .screens ? 22.0 : kinetic.category == .posters ? PosterConfig.widthInBase + 0.6 : 13.0
             let unit = 34 * kinetic.sizeFactor
-            let fit = min(1, area.width / (unit * wide), area.height / (unit * (kinetic.height + 1))) * settings.sizeScale
+            let fit = min(1, area.width / (unit * wide), area.height / (unit * (kinetic.height + 1))) * settings.sizeScale * settings.scale(for: style)
             KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,
                              colors: colors, baseSize: max(4, unit * fit), beat: Beat.fromLyrics(words: script.entries.map(\.word),
                                                                                     lineStarts: script.entries.map { $0.index == 0 }, at: time))
         } else {
             LyricsStage(lyrics: lyrics, time: time, style: LyricsStyle(
-                fontSize: 34 * settings.sizeScale, highlight: colors.highlight.color, glow: colors.lyric.color,
+                fontSize: 34 * settings.sizeScale * settings.scale(for: style), highlight: colors.highlight.color, glow: colors.lyric.color,
                 showNextLine: true, backdrop: false, surface: .desktop
             ), caption: nil)
         }

@@ -15,14 +15,17 @@ enum MarkerConfig {
     /// The target row's baseline, down the card (fraction of the height).
     static let baseline: CGFloat = 0.5
     /// Rows drawn above and below the phrase's row.
-    static let rowsAround = 9
+    static let rowsAround = 12
     /// The whip to the next phrase: out, then in, around its first word.
     static let whipOut: TimeInterval = 0.22
     static let whipIn: TimeInterval = 0.22
     /// The new page lands this long before the phrase's first word.
     static let landBefore: TimeInterval = 0.12
-    /// The whip's direction: up and to the right.
-    static let whipAngle = Angle.degrees(-30)
+    /// Range of spots a phrase lands at across the card, and of its row down it.
+    static let phraseStarts: ClosedRange<CGFloat> = 0.16...0.42
+    static let baselines: ClosedRange<CGFloat> = 0.36...0.62
+    /// Share of moves that are a zoom punch rather than a whip.
+    static let zoomShare = 0.25
 
     static let page = PosterRGB(0xD6E5FB)
     static let prose = Color(hex: 0x1E3458)
@@ -44,6 +47,13 @@ struct MarkerScript: Sendable {
         var above: [String]
         var below: [String]
         var italic: Bool
+        /// How the view gets here from the last phrase: the direction of the whip (degrees, 0 is
+        /// to the right) or, now and then, a zoom punch instead.
+        var whip: Double
+        var zoom: Bool
+        /// Where the phrase lands across and down the card.
+        var across: CGFloat
+        var down: CGFloat
     }
 
     var entries: [LensLayout.Entry] = []
@@ -57,13 +67,27 @@ struct MarkerScript: Sendable {
         self.entries = entries
         var lineStart = 0
         var number = 0
+        var direction = 1
         while lineStart < entries.count {
             var lineEnd = lineStart
             while lineEnd < entries.count, entries[lineEnd].line == entries[lineStart].line { lineEnd += 1 }
             let texts = entries[lineStart..<lineEnd].map(\.word.text)
             for range in PosterTiming.phrases(texts.count, most: MarkerConfig.phraseWords, texts: texts) {
                 let words = (lineStart + range.lowerBound)..<(lineStart + range.upperBound)
-                chunks.append(Self.chunk(number, words: words, start: entries[words.lowerBound].word.start))
+                var chunk = Self.chunk(number, words: words, start: entries[words.lowerBound].word.start)
+                // Each whip turns at least a quarter round from the last, so no two run the same way.
+                direction = (direction + 2 + Int(PosterTiming.random(number, 0xD1E) * 5)) % 8
+                chunk.whip = Double(direction) * 45 + 20 * (PosterTiming.random(number, 0xA9) - 0.5)
+                chunk.zoom = number > 0 && PosterTiming.random(number, 0x2007) < MarkerConfig.zoomShare
+                chunk.across = MarkerConfig.phraseStarts.lowerBound
+                    + (MarkerConfig.phraseStarts.upperBound - MarkerConfig.phraseStarts.lowerBound) * CGFloat(PosterTiming.random(number, 0xAC20))
+                chunk.down = MarkerConfig.baselines.lowerBound
+                    + (MarkerConfig.baselines.upperBound - MarkerConfig.baselines.lowerBound) * CGFloat(PosterTiming.random(number, 0xD0E1))
+                if number == 0 {
+                    chunk.across = MarkerConfig.phraseStart
+                    chunk.down = MarkerConfig.baseline
+                }
+                chunks.append(chunk)
                 number += 1
             }
             lineStart = lineEnd
@@ -77,7 +101,7 @@ struct MarkerScript: Sendable {
         // The phrase follows the end of a sentence, the row reaching back past the left edge
         // far enough that a whip never shows where it begins.
         let typeShare = PosterConfig.aspect / MarkerConfig.rowsPerCard / MarkerConfig.leading
-        let need = (MarkerConfig.phraseStart + 1.1) / typeShare
+        let need = (MarkerConfig.phraseStarts.upperBound + 1.1) / typeShare
         var before: [String] = []
         while font.width(before.joined(separator: " ") + " ", size: 1) < need { before.insert(contentsOf: stream.sentence(), at: 0) }
         while before.count > 1, font.width(before.dropFirst().joined(separator: " ") + " ", size: 1) >= need { before.removeFirst() }
@@ -85,7 +109,8 @@ struct MarkerScript: Sendable {
         let above = (0..<MarkerConfig.rowsAround).map { _ in stream.row(characters: 170) }
         let below = (0..<MarkerConfig.rowsAround).map { _ in stream.row(characters: 170) }
         return Chunk(words: words, start: start, before: before.joined(separator: " ") + " ", after: " " + after,
-                     above: above, below: below, italic: italic)
+                     above: above, below: below, italic: italic, whip: -30, zoom: false,
+                     across: MarkerConfig.phraseStart, down: MarkerConfig.baseline)
     }
 
     /// The phrase on the page at `time` (or the first), and the next one.
@@ -182,19 +207,29 @@ struct MarkerView: View {
                 let next = index + 1 < script.chunks.count ? script.chunks[index + 1].start : .infinity
                 let start = script.chunks[index].start
                 let row = size.height / MarkerConfig.rowsPerCard
-                let direction = CGPoint(x: cos(MarkerConfig.whipAngle.radians), y: sin(MarkerConfig.whipAngle.radians))
-                // Leaving: a moment's blur, then the page whips away.
+                // Leaving takes the next phrase's move; arriving, this one's.
                 let leaving = Motion.clamp((time - (next - MarkerConfig.landBefore - MarkerConfig.whipOut)) / MarkerConfig.whipOut)
-                // Arriving: the new page whips in and comes into focus.
                 let arriving = index == 0 ? 1 : Motion.clamp((time - (start - MarkerConfig.landBefore)) / MarkerConfig.whipIn)
+                let move = leaving > 0 && index + 1 < script.chunks.count ? script.chunks[index + 1] : script.chunks[index]
                 let away = leaving > 0 ? leaving * leaving : (1 - arriving) * (1 - arriving) * -1
-                let travel = size.width * 0.95 * away
-                let streak = size.width * 0.3 * abs(away)
                 let focus = leaving > 0 ? min(1, leaving * 2.5) : 1 - arriving
-                page(script.chunks[index], size: size, row: row)
-                    .blur(radius: row * 0.07 * focus)
-                    .streakBlur(streak, angle: MarkerConfig.whipAngle, across: row * 0.04)
-                    .offset(x: -direction.x * travel, y: -direction.y * travel)
+                if move.zoom {
+                    // A punch in: the old page rushes at you as it blurs, the new one comes up from afar.
+                    page(script.chunks[index], size: size, row: row)
+                        .scaleEffect(away >= 0 ? 1 + 2.2 * away : 1 - 0.55 * abs(away))
+                        .blur(radius: row * (0.07 * focus + 0.5 * abs(away)))
+                        .opacity(1 - 0.6 * abs(away))
+                } else {
+                    let angle = Angle.degrees(move.whip)
+                    let direction = CGPoint(x: cos(angle.radians), y: sin(angle.radians))
+                    // As far as a card's width sideways, a card's height up or down.
+                    let reach = 0.95 / (pow(direction.x, 2) + pow(direction.y / PosterConfig.aspect, 2)).squareRoot()
+                    let travel = size.width * reach * away
+                    page(script.chunks[index], size: size, row: row)
+                        .blur(radius: row * 0.07 * focus)
+                        .streakBlur(size.width * 0.3 * abs(away), angle: angle, across: row * 0.04)
+                        .offset(x: -direction.x * travel, y: -direction.y * travel)
+                }
             }
         }
     }
@@ -220,11 +255,11 @@ struct MarkerView: View {
         let sung = words.first.map { time >= $0.word.start } ?? false
         // The page drifts a little, and pans once the highlighter nears the right.
         let age = max(0, time - chunk.start)
-        let reach = size.width * MarkerConfig.phraseStart + head - size.width * MarkerConfig.panFrom
+        let reach = size.width * chunk.across + head - size.width * MarkerConfig.panFrom
         let soft = size.width * 0.05
         let pan = soft * CGFloat(log(1 + exp(Double(reach / soft)))) + size.width * 0.01 * CGFloat(age)
-        let phraseX = size.width * MarkerConfig.phraseStart - pan
-        let baseline = size.height * MarkerConfig.baseline - row * 0.12 * CGFloat(min(age, 6))
+        let phraseX = size.width * chunk.across - pan
+        let baseline = size.height * chunk.down - row * 0.12 * CGFloat(min(age, 6))
         let beforeWidth = serif.width(chunk.before, size: type)
         let left = phraseX - beforeWidth
         let serifTop = serif.ascent * type

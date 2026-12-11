@@ -15,11 +15,25 @@ enum TickerConfig {
     static let grow: TimeInterval = 0.14
     static let swap: TimeInterval = 0.12
     /// Down the card (fractions of its height).
-    static let aboveCenter: CGFloat = 0.3
     static let rowBaseline: CGFloat = 0.5
-    static let belowFirst: CGFloat = 0.6
-    static let blurLeft: CGFloat = 0.19
-    static let blurWidth: CGFloat = 0.62
+    /// Line spacing of the racing text, over its size.
+    static let lineSpacing: CGFloat = 1.22
+    /// The racing text in bands by distance from the row (in lines): each further band blurrier,
+    /// smeared sideways and fainter, so the eye stays on the box.
+    struct Band {
+        var distances: ClosedRange<Int>
+        var blur: CGFloat
+        var streak: CGFloat
+        var opacity: Double
+        var fringe: Bool
+    }
+    static let bands = [
+        Band(distances: 1...1, blur: 0, streak: 0, opacity: 0.95, fringe: false),
+        Band(distances: 2...2, blur: 0.03, streak: 0.2, opacity: 0.85, fringe: true),
+        Band(distances: 3...99, blur: 0.065, streak: 0.5, opacity: 0.66, fringe: false),
+    ]
+    /// Words beyond the near neighbors that run the row out to the card's edges.
+    static let outerWords = 14
 
     static let box = Color(hex: 0xE5EE3E)
     static let boxText = Color(hex: 0x1E2AE0)
@@ -119,6 +133,12 @@ struct TickerView: View {
         let shown = span(sung - 1) + (span(sung) - span(sung - 1)) * CGFloat(grow)
         let before = (max(0, group.words.lowerBound - TickerConfig.neighbors)..<group.words.lowerBound).map { entries[$0].word.text }.joined(separator: " ")
         let after = (group.words.upperBound..<min(entries.count, group.words.upperBound + TickerConfig.neighbors)).map { entries[$0].word.text }.joined(separator: " ")
+        // Beyond them, the row runs on to both edges, blurred.
+        let outerBefore = (max(0, group.words.lowerBound - TickerConfig.neighbors - TickerConfig.outerWords)..<max(0, group.words.lowerBound - TickerConfig.neighbors))
+            .map { entries[$0].word.text }.joined(separator: " ")
+        let outerAfter = (min(entries.count, group.words.upperBound + TickerConfig.neighbors)..<min(entries.count, group.words.upperBound + TickerConfig.neighbors + TickerConfig.outerWords))
+            .map { entries[$0].word.text }.joined(separator: " ")
+        let outerBeforeWidth = outerBefore.isEmpty ? 0 : PosterFont.black.width(outerBefore, size: smallType)
         let beforeWidth = before.isEmpty ? 0 : PosterFont.black.width(before, size: smallType)
         let afterWidth = after.isEmpty ? 0 : PosterFont.black.width(after, size: smallType)
         // Laid out for the whole pair, so the box's left edge stays put as it widens.
@@ -142,6 +162,14 @@ struct TickerView: View {
             }
             Text(after).font(PosterFont.black.font(size: smallType)).foregroundStyle(TickerConfig.neighbor).fixedSize()
                 .offset(x: boxLeft + shown + pad * 2 + gap, y: baseline - smallTop)
+            Group {
+                Text(outerBefore).font(PosterFont.black.font(size: smallType)).foregroundStyle(TickerConfig.neighbor).fixedSize()
+                    .offset(x: boxLeft - gap - beforeWidth - (before.isEmpty ? 0 : gap * 1.1) - outerBeforeWidth, y: baseline - smallTop)
+                Text(outerAfter).font(PosterFont.black.font(size: smallType)).foregroundStyle(TickerConfig.neighbor).fixedSize()
+                    .offset(x: boxLeft + shown + pad * 2 + gap + afterWidth + (after.isEmpty ? 0 : gap * 1.1), y: baseline - smallTop)
+            }
+            .blur(radius: smallType * 0.05)
+            .opacity(0.6)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
@@ -151,48 +179,56 @@ struct TickerView: View {
     private func racing(in size: CGSize) -> some View {
         let jump = Int((time / TickerConfig.jumpEvery).rounded(.down))
         let since = time - Double(jump) * TickerConfig.jumpEvery
-        return ZStack(alignment: .topLeading) {
-            if since < 0.05 {
-                stretch(jump - 1, in: size)
-                    .opacity(0.4 * (1 - since / 0.05))
-                    .offset(x: size.width * 0.025 * CGFloat(1 - since / 0.05))
-            }
-            stretch(jump, in: size)
-                .opacity(min(1, 0.55 + since / 0.05))
-                .offset(x: -size.width * 0.012 * CGFloat(max(0, 1 - since / 0.05)))
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        // Each jump lands with a quick sideways judder, smeared as it settles.
+        let settle = CGFloat(max(0, 1 - since / 0.05))
+        return stretch(jump, in: size)
+            .streakBlur(size.width * 0.02 * settle, angle: .zero, across: 0.5, copies: 2)
+            .opacity(min(1, 0.6 + since / 0.05))
+            .offset(x: -size.width * 0.014 * settle)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
+    /// The page full of the song: lines from the top edge to the bottom, every one running off
+    /// both sides, sharper near the row and blurrier further out.
     private func stretch(_ jump: Int, in size: CGSize) -> some View {
         let type = size.width * TickerConfig.blurType
         let words = script.entries.map(\.word.text)
-        let above = lines(from: Int(PosterTiming.random(jump, 0xAB0E) * Double(words.count)), words: words,
-                          count: PosterTiming.random(jump, 0x2111) < 0.3 ? 2 : 1, width: size.width * 0.56, type: type)
-        let below = lines(from: Int(PosterTiming.random(jump, 0xBE10) * Double(words.count)), words: words,
-                          count: 3, width: size.width * TickerConfig.blurWidth, type: type)
+        let lineGap = type * TickerConfig.lineSpacing
         let top = PosterFont.black.ascent * type
-        let lineGap = type * 1.18
+        let rowY = size.height * TickerConfig.rowBaseline
+        let boxType = size.width * TickerConfig.boxType
+        // Baselines above the row up to the top edge, and below it down to the bottom.
+        let aboveCount = Int(((rowY - boxType * 1.25) / lineGap).rounded(.up)) + 1
+        let belowStart = rowY + boxType * 0.42 + lineGap
+        let belowCount = Int(((size.height - belowStart) / lineGap).rounded(.up)) + 2
+        let placed: [(distance: Int, baseline: CGFloat)] =
+            (0..<aboveCount).map { ($0 + 1, rowY - boxType * 1.25 - lineGap * CGFloat($0)) }
+            + (0..<belowCount).map { ($0 + 1, belowStart + lineGap * CGFloat($0)) }
+        let texts = placed.indices.map { number in
+            lines(from: Int(PosterTiming.random(jump * 64 + number, 0xBE10) * Double(words.count)), words: words,
+                  count: 1, width: size.width * 1.35, type: type).first ?? ""
+        }
+        let shifts = placed.indices.map { CGFloat(PosterTiming.random(jump * 64 + $0, 0x5E1F)) * size.width * 0.2 }
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(above.enumerated()), id: \.offset) { number, line in
-                blurLine(line, type: type)
-                    .streakBlur(size.width * 0.045, angle: .zero, across: type * 0.14)
-                    .opacity(0.85)
-                    .offset(x: size.width * 0.22, y: size.height * TickerConfig.aboveCenter + lineGap * (CGFloat(number) - CGFloat(above.count) / 2) - top * 0.5)
-            }
-            ForEach(Array(below.enumerated()), id: \.offset) { number, line in
-                let blur = type * [0.0, 0.035, 0.065][min(number, 2)]
+            // Grouped by distance from the row, one blur per band.
+            ForEach(TickerConfig.bands.indices, id: \.self) { band in
+                let reach = TickerConfig.bands[band]
+                let members = placed.indices.filter { reach.distances.contains(placed[$0].distance) }
                 ZStack(alignment: .topLeading) {
-                    if number > 0 {
-                        // A little color fringing as the blur gets heavier.
-                        blurLine(line, type: type, color: Color(hex: 0xE0306A)).opacity(0.3).offset(x: -type * 0.06 * CGFloat(number))
-                        blurLine(line, type: type, color: Color(hex: 0x3A6BFF)).opacity(0.3).offset(x: type * 0.06 * CGFloat(number))
+                    ForEach(members, id: \.self) { number in
+                        let x = -shifts[number]
+                        let y = placed[number].baseline - top
+                        if reach.fringe {
+                            // A little color fringing as the blur gets heavier.
+                            blurLine(texts[number], type: type, color: Color(hex: 0xE0306A)).opacity(0.28).offset(x: x - type * 0.1, y: y)
+                            blurLine(texts[number], type: type, color: Color(hex: 0x3A6BFF)).opacity(0.28).offset(x: x + type * 0.1, y: y)
+                        }
+                        blurLine(texts[number], type: type).offset(x: x, y: y)
                     }
-                    blurLine(line, type: type)
                 }
-                .blur(radius: blur)
-                .streakBlur(type * [0, 0.18, 0.4][min(number, 2)], angle: .zero, across: max(blur, 0.5))
-                .offset(x: size.width * TickerConfig.blurLeft, y: size.height * TickerConfig.belowFirst + lineGap * CGFloat(number) - top)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .modifier(BandBlur(blur: type * reach.blur, streak: type * reach.streak))
+                .opacity(reach.opacity)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -222,5 +258,19 @@ struct TickerView: View {
             lines.append(line.joined(separator: " "))
         }
         return lines
+    }
+}
+
+/// A band of the racing text's blur: none at all for the sharp band, so it costs nothing.
+private struct BandBlur: ViewModifier {
+    var blur: CGFloat
+    var streak: CGFloat
+
+    func body(content: Content) -> some View {
+        if blur <= 0, streak <= 0 {
+            content
+        } else {
+            content.streakBlur(max(streak, 1), angle: .zero, across: max(blur, 0.5), copies: 3)
+        }
     }
 }

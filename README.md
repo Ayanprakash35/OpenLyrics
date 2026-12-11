@@ -105,12 +105,12 @@ Bigger than the rest: each draws a full card with its own background, type and c
 | Cascade | Cascade Night | Marker |
 | :---: | :---: | :---: |
 | <img src="docs/images/cascade.png" width="260"> | <img src="docs/images/cascade-night.png" width="260"> | <img src="docs/images/marker.png" width="260"> |
-| Lime on royal blue. The sung word is big, the next few wait in a little stair above it; when a word is done it drops out of sight in a streak of motion blur and the next grows down into its place, turning from cyan to lime. | The same cascade in lavender white and mint on black. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the view whips off to the next phrase. |
+| Lime on royal blue. The sung word is big, the next few wait in a little stair above it; when a word is done it drops out of sight in a streak of motion blur and the next grows down into its place, turning from cyan to lime. | The same cascade in lavender white and mint on black. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the view whips off to the next phrase — a different way each time, sometimes a zoom. |
 
 | Ticker | Billboard |
 | :---: | :---: |
 | <img src="docs/images/ticker.png" width="260"> | <img src="docs/images/billboard.png" width="260"> |
-| The sung pair of words in a yellow box on a pale page, the words just before and after small either side, and the rest of the song racing past above and below in a blur. | Huge slanted words on black, a phrase at a time: each pops in as it's sung, the newest pink, the rest of its phrase white, earlier phrases blue, the whole block set as big as it'll go. |
+| The sung pair of words in a yellow box, the row running on to both edges, and the whole page filled with the rest of the song racing past — sharp next to the row, blurrier further out. | Huge slanted words on black, a phrase at a time: each pops in as it's sung, the newest pink, the rest of its phrase white, earlier phrases blue, the whole block set as big as it'll go. |
 
 Posters keep their own look too.
 
@@ -120,6 +120,15 @@ Tick the styles you want with the circles in the window's list (or **Mix** on a 
 and OpenLyrics moves between them as the song plays — every line, every 2 or 4 lines, every verse
 (at a pause or an instrumental break) or every song — cross-fading at each change. **Shuffle** gives
 each song its own order.
+
+Keep as many mixes as you like: **+** beside **Mixes** in the list makes a new one, each with its own
+styles, pace and order. Click a mix to edit it (click its name to rename it) and flip its switch to
+play it. With more than one, the menu bar lists them by name.
+
+### A size for each style
+
+Some styles feel right bigger, some smaller. Pick a style in the list and set **<Style> size** under
+Look; it sticks to that style alone, in a mix too. **Scale** still sizes every style at once.
 
 ## Colors
 
@@ -189,7 +198,7 @@ the Apple Music or Spotify desktop app.
 Choose **Open OpenLyrics…** in the menu bar menu (`⌘,`). While the window is open, OpenLyrics shows
 in the Dock.
 
-- **The list** on the left has Mix at the top, then every style in its group. Click one to preview
+- **The list** on the left has your mixes at the top, then every style in its group. Click one to preview
   it; the green **ON** marks the one in use.
 - **The preview** plays the style (or the mix) on a built-in track, over a lock screen. Under it:
   **Use Style**, **Mix** (add it to the mix) and the pin (show it in the menu bar menu).
@@ -197,7 +206,7 @@ in the Dock.
   of what's needed before lyrics appear.
 - **The inspector** on the right:
   - **Look** — font (SF Pro, SF Rounded, New York, Helvetica Neue, Avenir Next, Futura, Didot),
-    size and scale; album colors or your own; icons, effects, bounce, react to the music, save energy.
+    size, scale and the selected style's own size; album colors or your own; icons, effects, bounce, react to the music, save energy.
   - **Screen** — lyrics on the lock screen, the track name, keeping the screen awake, showing them
     while unlocked, position, display, and a lock-screen preview.
   - **Lyrics** — timing, reload, sources, players, open at login, clear the cache.
@@ -205,7 +214,7 @@ in the Dock.
 ### The menu bar
 
 The menu is just the quick stuff: the now-playing card, **Open OpenLyrics…** (`⌘,`), your pinned
-styles, **Mix** on or off, **Lyrics on Lock Screen**, **Show While Unlocked**, **Reload Lyrics**
+styles, **Mix** on or off (or each of your mixes by name), **Lyrics on Lock Screen**, **Show While Unlocked**, **Reload Lyrics**
 (`⌘R`) and Quit. Everything else (size, display, timing, sources, players, open at login) is in the
 window.
 

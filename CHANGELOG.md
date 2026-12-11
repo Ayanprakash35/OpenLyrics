@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0 — 2026-12-11
+
+- **Several mixes.** Keep as many as you like, each with its own styles, pace and order: **+** beside
+  Mixes in the window's list makes one, click its name to rename it, and its switch plays it. With
+  more than one, the menu bar lists them by name.
+- **A size for each style.** Pick a style and set its own size under Look; it keeps it everywhere,
+  in a mix too. Scale still sizes them all at once.
+- **Ticker fills the page.** The row runs on to both edges and the whole card is full of the song
+  racing past, sharp next to the row and blurrier further out. It also draws more lightly between
+  words.
+- **Marker moves around.** Each jump to the next phrase goes a different way from the last, now and
+  then it zooms instead, and the phrase lands somewhere new on the page.
+
 ## 0.10.0 — 2026-12-11
 
 - **Posters: five new full-page styles**, in a new group of their own, each on a big card with its

@@ -139,8 +139,8 @@ struct LyricsOverlayView: View {
             starts = lyrics.lines[index].words.map(\.start) + (index + 1 < lyrics.lines.count ? [lyrics.lines[index + 1].start] : [])
         case .lines:
             starts = session.lyrics?.lines.map(\.start) ?? []
-        case .marker, .ticker:
-            // The highlighter sweeps and the page pans the whole time; the ticker never stops.
+        case .marker:
+            // The highlighter sweeps and the page pans the whole time.
             pace.setFastWindow(from: Date().addingTimeInterval(-1), until: Date().addingTimeInterval(1))
             return
         case .imessage:
@@ -187,12 +187,13 @@ struct LyricsOverlayView: View {
     /// carries the moment.
     private func kineticSize(_ kinetic: KineticStyle) -> CGFloat {
         settings.textSize.pointSize * kinetic.sizeFactor * (surface == .lockScreen ? 1.2 : 1) * settings.sizeScale
+            * settings.scale(for: Settings.Style(rawValue: kinetic.rawValue) ?? .lines)
     }
 
     private var style: LyricsStyle {
         let scale: CGFloat = surface == .lockScreen ? 1.3 : 1
         return LyricsStyle(
-            fontSize: settings.textSize.pointSize * scale * settings.sizeScale,
+            fontSize: settings.textSize.pointSize * scale * settings.sizeScale * settings.scale(for: .lines),
             highlight: colors.highlight.color,
             glow: colors.lyric.color,
             showNextLine: settings.showNextLine,

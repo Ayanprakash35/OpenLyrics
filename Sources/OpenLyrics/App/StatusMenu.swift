@@ -151,8 +151,19 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 self?.settings.mixEnabled = false
             })
         }
-        if settings.mixStyles.count > 1 {
+        let mixes = settings.mixes.filter { $0.styles.count > 1 }
+        if mixes.count == 1, settings.mixes.count == 1 {
             menu.addItem(toggle("Mix \(settings.mixStyles.count) Styles", symbol: "shuffle", \.mixEnabled))
+        } else {
+            // Several mixes: each by name; choosing the one playing turns Mix off.
+            for mix in mixes {
+                let playing = settings.mixEnabled && settings.activeMixID == mix.id
+                menu.addItem(ActionItem(mix.name, symbol: "shuffle", checked: playing) { [weak self] in
+                    guard let self else { return }
+                    self.settings.activeMixID = mix.id
+                    self.settings.mixEnabled = !playing
+                })
+            }
         }
         menu.addItem(.separator())
 

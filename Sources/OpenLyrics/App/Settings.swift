@@ -42,7 +42,7 @@ final class Settings: ObservableObject {
         }
     }
 
-    enum Style: String, CaseIterable, Sendable {
+    enum Style: String, CaseIterable, Codable, Sendable {
         case stack, lens, visual, fisheyeVisual
         case codestyle, codestyleVisual, branches, web, constellation
         case imessage, money, map, notifications
@@ -112,7 +112,7 @@ final class Settings: ObservableObject {
     /// Scales the lyrics on top of Text Size, from the window's Size slider.
     @Published var sizeScale: Double { didSet { defaults.set(sizeScale, forKey: Key.sizeScale) } }
     /// How often Mix moves on to the next style.
-    enum MixInterval: String, CaseIterable, Sendable {
+    enum MixInterval: String, CaseIterable, Codable, Sendable {
         case line, twoLines, fourLines, verse, song
 
         var title: String {
@@ -126,12 +126,76 @@ final class Settings: ObservableObject {
         }
     }
 
-    /// Mix: switch between several styles as the song goes.
+    /// One saved mix: its own styles, pace and order.
+    struct Mix: Codable, Identifiable, Equatable, Sendable {
+        var id = UUID()
+        var name: String
+        var styles: [Style]
+        var every: MixInterval
+        /// A different order for each song, instead of the list's.
+        var shuffle: Bool
+    }
+
+    /// Mix: switch between several styles as the song goes, using the chosen mix.
     @Published var mixEnabled: Bool { didSet { defaults.set(mixEnabled, forKey: Key.mixEnabled) } }
-    @Published var mixStyles: [Style] { didSet { defaults.set(mixStyles.map(\.rawValue), forKey: Key.mixStyles) } }
-    @Published var mixEvery: MixInterval { didSet { defaults.set(mixEvery.rawValue, forKey: Key.mixEvery) } }
-    /// A different order for each song, instead of the list's.
-    @Published var mixShuffle: Bool { didSet { defaults.set(mixShuffle, forKey: Key.mixShuffle) } }
+    /// Every saved mix; there's always at least one.
+    @Published var mixes: [Mix] {
+        didSet {
+            if mixes.isEmpty { mixes = [Self.starterMix] }
+            if !mixes.contains(where: { $0.id == activeMixID }) { activeMixID = mixes[0].id }
+            defaults.set(try? JSONEncoder().encode(mixes), forKey: Key.mixes)
+        }
+    }
+    /// The mix that plays when Mix is on.
+    @Published var activeMixID: UUID { didSet { defaults.set(activeMixID.uuidString, forKey: Key.activeMix) } }
+
+    var activeMix: Mix {
+        get { mixes.first { $0.id == activeMixID } ?? mixes[0] }
+        set {
+            guard let index = mixes.firstIndex(where: { $0.id == newValue.id }) else { return }
+            mixes[index] = newValue
+        }
+    }
+
+    /// The chosen mix's styles, pace and order.
+    var mixStyles: [Style] {
+        get { activeMix.styles }
+        set { activeMix.styles = newValue }
+    }
+    var mixEvery: MixInterval {
+        get { activeMix.every }
+        set { activeMix.every = newValue }
+    }
+    var mixShuffle: Bool {
+        get { activeMix.shuffle }
+        set { activeMix.shuffle = newValue }
+    }
+
+    /// Adds an empty mix, chooses it and returns it.
+    @discardableResult
+    func addMix() -> Mix {
+        var number = mixes.count + 1
+        while mixes.contains(where: { $0.name == "Mix \(number)" }) { number += 1 }
+        let mix = Mix(name: "Mix \(number)", styles: [], every: .twoLines, shuffle: false)
+        mixes.append(mix)
+        activeMixID = mix.id
+        return mix
+    }
+
+    func removeMix(_ id: UUID) {
+        mixes.removeAll { $0.id == id }
+    }
+
+    private static let starterMix = Mix(name: "Mix 1", styles: [.stack, .lens, .codestyle, .imessage], every: .twoLines, shuffle: false)
+
+    /// Each style's own size, on top of Text Size and Scale; 1 when it hasn't been changed.
+    @Published var styleScales: [String: Double] { didSet { defaults.set(styleScales, forKey: Key.styleScales) } }
+
+    func scale(for style: Style) -> Double { styleScales[style.rawValue] ?? 1 }
+
+    func setScale(_ scale: Double, for style: Style) {
+        styleScales[style.rawValue] = abs(scale - 1) < 0.005 ? nil : scale
+    }
     /// The styles listed in the menu bar menu.
     @Published var pinnedStyles: [Style] { didSet { defaults.set(pinnedStyles.map(\.rawValue), forKey: Key.pinnedStyles) } }
     /// Half the frame rate: a little less smooth, a good deal less CPU.
@@ -189,9 +253,20 @@ final class Settings: ObservableObject {
         font = defaults.string(forKey: Key.font).flatMap(LyricFont.init) ?? .sfPro
         sizeScale = defaults.object(forKey: Key.sizeScale) as? Double ?? 1
         mixEnabled = defaults.bool(forKey: Key.mixEnabled)
-        mixStyles = (defaults.stringArray(forKey: Key.mixStyles) ?? ["stack", "lens", "codestyle", "imessage"]).compactMap(Style.init)
-        mixEvery = defaults.string(forKey: Key.mixEvery).flatMap(MixInterval.init) ?? .twoLines
-        mixShuffle = defaults.bool(forKey: Key.mixShuffle)
+        let loaded: [Mix]
+        if let data = defaults.data(forKey: Key.mixes), let saved = try? JSONDecoder().decode([Mix].self, from: data), !saved.isEmpty {
+            loaded = saved
+        } else {
+            // From before there could be several: the one mix becomes the first.
+            loaded = [Mix(name: "Mix 1",
+                          styles: (defaults.stringArray(forKey: Key.mixStyles) ?? ["stack", "lens", "codestyle", "imessage"]).compactMap(Style.init),
+                          every: defaults.string(forKey: Key.mixEvery).flatMap(MixInterval.init) ?? .twoLines,
+                          shuffle: defaults.bool(forKey: Key.mixShuffle))]
+        }
+        mixes = loaded
+        let savedID = defaults.string(forKey: Key.activeMix).flatMap(UUID.init)
+        activeMixID = savedID.flatMap { id in loaded.contains { $0.id == id } ? id : nil } ?? loaded[0].id
+        styleScales = defaults.dictionary(forKey: Key.styleScales) as? [String: Double] ?? [:]
         pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
@@ -264,6 +339,9 @@ final class Settings: ObservableObject {
         static let mixStyles = "mixStyles"
         static let mixEvery = "mixEvery"
         static let mixShuffle = "mixShuffle"
+        static let mixes = "mixes"
+        static let activeMix = "activeMix"
+        static let styleScales = "styleScales"
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let autoColors = "autoColors"
