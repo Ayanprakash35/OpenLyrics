@@ -255,6 +255,37 @@ enum Diagnostics {
         exit(0)
     }
 
+    /// Runs `--frames <directory> <style> <from> <to> <step>` and exits, if asked: renders one
+    /// moving style with the demo song at each moment in the range, to check motion frame by frame.
+    @MainActor
+    static func runFramesIfRequested() {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--frames"), arguments.count > flag + 5,
+              let style = KineticStyle(rawValue: arguments[flag + 2]),
+              let from = Double(arguments[flag + 3]), let to = Double(arguments[flag + 4]), let step = Double(arguments[flag + 5]), step > 0 else { return }
+        let directory = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let script = StyleScript(lyrics: demoLyrics, scenes: .empty)
+        let colors = LyricColors.fromArtwork(accents: demoAccents)
+        let base = Settings.TextSize.medium.pointSize * style.sizeFactor
+        var time = from
+        while time <= to + 0.0001 {
+            let view = KineticStageView(style: style, lyrics: demoLyrics, script: script, events: [], time: time, icons: true,
+                                        colors: colors, baseSize: base, beat: .none)
+                .frame(width: base * 17, height: base * (style.height + 0.6))
+                .background(Color(white: 0.16))
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            if let image = renderer.cgImage {
+                let file = directory.appending(path: String(format: "f%06.3f.png", time))
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file)
+            }
+            time += step
+        }
+        print(directory.path)
+        exit(0)
+    }
+
     /// Runs `--benchmark` and exits, if asked: renders two seconds of each moving style
     /// offscreen at 60 fps and prints the time per frame, to compare rendering changes.
     @MainActor

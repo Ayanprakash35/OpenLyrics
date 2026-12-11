@@ -193,6 +193,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         case .money: "dollarsign.circle"
         case .map: "map"
         case .notifications: "app.badge"
+        case .cascade: "arrow.down.to.line"
+        case .cascadeNight: "moon.stars"
+        case .marker: "highlighter"
+        case .ticker: "textbox"
+        case .billboard: "textformat.size.larger"
         case .lines: "text.alignleft"
         }
     }

@@ -48,6 +48,7 @@ private extension KineticStyle.Category {
         case .kinetic: [Color(red: 0.98, green: 0.55, blue: 0.35), Color(red: 0.86, green: 0.27, blue: 0.47)]
         case .scenes: [Color(red: 0.36, green: 0.84, blue: 0.66), Color(red: 0.16, green: 0.5, blue: 0.82)]
         case .screens: [Color(red: 0.42, green: 0.62, blue: 1), Color(red: 0.55, green: 0.36, blue: 0.95)]
+        case .posters: [Color(red: 0.82, green: 0.94, blue: 0.27), Color(red: 0.2, green: 0.2, blue: 0.86)]
         }
     }
 }
@@ -384,7 +385,7 @@ struct GalleryView: View {
         } header: {
             Text("Color")
         } footer: {
-            Text("Screens keep Apple's own colors and typeface.").font(.caption).foregroundStyle(.secondary)
+            Text("Screens keep Apple's own colors and typeface; posters keep their own.").font(.caption).foregroundStyle(.secondary)
         }
         Section("Motion") {
             Toggle("Icons", isOn: $settings.showIcons)
@@ -591,7 +592,7 @@ struct GalleryPreview: View {
     private func content(_ style: Settings.Style, lyrics: Lyrics, script: StyleScript, time: TimeInterval, colors: LyricColors, area: CGSize) -> some View {
         if let kinetic = style.kinetic {
             // Drawn at a size that fits the stage, rather than drawn big and scaled down.
-            let wide = kinetic.category == .screens ? 22.0 : 13.0
+            let wide = kinetic.category == .screens ? 22.0 : kinetic.category == .posters ? PosterConfig.widthInBase + 0.6 : 13.0
             let unit = 34 * kinetic.sizeFactor
             let fit = min(1, area.width / (unit * wide), area.height / (unit * (kinetic.height + 1))) * settings.sizeScale
             KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,

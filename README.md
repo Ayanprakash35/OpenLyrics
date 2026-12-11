@@ -48,7 +48,7 @@ colors come from the album cover, and everything bounces gently on the beat.
 It's at its best on the **lock screen**: lock your Mac with music playing and the lyrics keep going
 over your wallpaper, with the display kept awake until the song's done.
 
-- **Sixteen styles, or a mix** — Kinetic, Scenes and Screens, previewed live in OpenLyrics' window; Mix switches between your picks as the song plays.
+- **Twenty-one styles, or a mix** — Kinetic, Scenes, Screens and Posters, previewed live in OpenLyrics' window; Mix switches between your picks as the song plays.
 - **Over 1,400 icon words** — SF Symbols in the album's colors, plus emoji where no symbol fits.
 - **Colors from the cover** — every word its own color, or blended gradients; or pick your own.
 - **Bounces to the beat** — from the singing's timing, or from your Mac's sound output.
@@ -65,7 +65,7 @@ over your wallpaper, with the display kept awake until the song's done.
 
 ## Styles
 
-Sixteen styles in three groups, or several at once with **Mix**. Open the window from the menu bar
+Twenty-one styles in four groups, or several at once with **Mix**. Open the window from the menu bar
 to watch each one play before you use it.
 
 <img src="docs/images/window.png" alt="The OpenLyrics window" width="720">
@@ -97,6 +97,22 @@ to watch each one play before you use it.
 | A chat thread: their lines type in grey after a "•••", yours into the field and up in blue, turn about. Runs share one tail, the sung word swells, the screen clears every few messages, and places become real Maps cards, with tapbacks, replies and bubble effects. | Every line a payment under a Cash card, with a balance that rises and falls and Apple Pay ticking some through. | A stroll through San Francisco on a real map, dropping a pin and a callout for each line. | Lines pile up as alerts from different apps, collapsing into stacks, with a Now Playing widget now and then. |
 
 Screens keep Apple's own colors and typeface, whatever you set under Look.
+
+### Posters — words on a whole page
+
+Bigger than the rest: each draws a full card with its own background, type and colors.
+
+| Cascade | Cascade Night | Marker |
+| :---: | :---: | :---: |
+| <img src="docs/images/cascade.png" width="260"> | <img src="docs/images/cascade-night.png" width="260"> | <img src="docs/images/marker.png" width="260"> |
+| Lime on royal blue. The sung word is big, the next few wait in a little stair above it; when a word is done it drops out of sight in a streak of motion blur and the next grows down into its place, turning from cyan to lime. | The same cascade in lavender white and mint on black. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the view whips off to the next phrase. |
+
+| Ticker | Billboard |
+| :---: | :---: |
+| <img src="docs/images/ticker.png" width="260"> | <img src="docs/images/billboard.png" width="260"> |
+| The sung pair of words in a yellow box on a pale page, the words just before and after small either side, and the rest of the song racing past above and below in a blur. | Huge slanted words on black, a phrase at a time: each pops in as it's sung, the newest pink, the rest of its phrase white, earlier phrases blue, the whole block set as big as it'll go. |
+
+Posters keep their own look too.
 
 ### Mix
 

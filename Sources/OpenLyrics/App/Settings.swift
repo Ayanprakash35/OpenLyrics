@@ -47,6 +47,7 @@ final class Settings: ObservableObject {
         case codestyle, codestyleVisual, branches, web, constellation
         case imessage, money, map, notifications
         case globe, wave, spotlight
+        case cascade, cascadeNight, marker, ticker, billboard
         /// One line at a time, filling word by word.
         case lines
 

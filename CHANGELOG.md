@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.0 — 2026-12-11
+
+- **Posters: five new full-page styles**, in a new group of their own, each on a big card with its
+  own background, type and colors:
+  - **Cascade** — lime on royal blue. The next few words wait in a little stair above the sung
+    one; each finished word drops away in a streak of motion blur and the next grows down into
+    its place, turning from cyan to lime.
+  - **Cascade Night** — the same in lavender white and mint on black.
+  - **Marker** — the line set in bold into a zoomed-in page of invented prose, swept by a
+    highlighter letter by letter while the page pans along, then a whip to the next phrase.
+  - **Ticker** — the sung pair in a yellow box with its neighbors either side, the rest of the
+    song racing past above and below in a blur.
+  - **Billboard** — huge slanted words on black, a phrase at a time: the newest pink, the rest of
+    its phrase white, earlier phrases blue.
+
 ## 0.9.2 — 2026-12-04
 
 - **A much shorter menu.** Now that the window has every setting, the menu bar keeps only the quick

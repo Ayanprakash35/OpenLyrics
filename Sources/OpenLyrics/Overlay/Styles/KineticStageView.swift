@@ -6,17 +6,20 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
     case codestyle, codestyleVisual, branches, web, constellation
     case imessage, money, map, notifications
     case globe, wave, spotlight
+    case cascade, cascadeNight, marker, ticker, billboard
 
     enum Category: String, CaseIterable, Sendable {
         case kinetic = "Kinetic"
         case scenes = "Scenes"
         case screens = "Screens"
+        case posters = "Posters"
 
         var summary: String {
             switch self {
             case .kinetic: "Words that move."
             case .scenes: "Words that draw."
             case .screens: "Words on a phone."
+            case .posters: "Words on a whole page."
             }
         }
 
@@ -25,6 +28,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
             case .kinetic: "textformat.size"
             case .scenes: "scribble.variable"
             case .screens: "iphone"
+            case .posters: "rectangle.inset.filled"
             }
         }
     }
@@ -46,6 +50,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .money: "Wallet"
         case .map: "Map Walk"
         case .notifications: "Notifications"
+        case .cascadeNight: "Cascade Night"
         default: rawValue.capitalized
         }
     }
@@ -68,6 +73,11 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .globe: "The whole song wrapped round a ball that turns to the sung word."
         case .wave: "The line rides a slow ripple."
         case .spotlight: "One giant word at a time."
+        case .cascade: "Lime on blue: each word drops away and the next grows down out of a little stair."
+        case .cascadeNight: "The cascade in white and mint on black."
+        case .marker: "A page of prose with the line set in bold, swept by a highlighter as it's sung."
+        case .ticker: "The sung words in a yellow box, the song racing past in a blur around them."
+        case .billboard: "Huge slanted words piling up a phrase at a time, the newest in pink."
         }
     }
 
@@ -76,6 +86,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .stack, .lens, .visual, .fisheyeVisual, .globe, .wave, .spotlight: .kinetic
         case .codestyle, .codestyleVisual, .branches, .web, .constellation: .scenes
         case .imessage, .money, .map, .notifications: .screens
+        case .cascade, .cascadeNight, .marker, .ticker, .billboard: .posters
         }
     }
 
@@ -87,8 +98,8 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The phone-screen styles keep Apple's own colors and typeface.
-    var ownsLook: Bool { category == .screens }
+    /// The phone-screen styles keep Apple's own colors and typeface; the posters their own.
+    var ownsLook: Bool { category == .screens || category == .posters }
 
     /// Base word size, relative to the Text Size setting.
     var sizeFactor: CGFloat {
@@ -102,6 +113,8 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .codestyle, .codestyleVisual: 0.72
         // For the phone screens, the message text size.
         case .imessage, .money, .map, .notifications: 0.78
+        // For the posters, a sixteenth of the card's width.
+        case .cascade, .cascadeNight, .marker, .ticker, .billboard: 1.6
         }
     }
 
@@ -119,6 +132,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .codestyle, .codestyleVisual: 8
         case .imessage, .money, .notifications: 15
         case .map: 17
+        case .cascade, .cascadeNight, .marker, .ticker, .billboard: PosterConfig.widthInBase * PosterConfig.aspect + 0.4
         }
     }
 }
@@ -140,6 +154,10 @@ struct StyleScript: Sendable {
     var bridges: [TimeInterval: [ConstellationNode]] = [:]
     /// The song as a conversation, for the iMessage style.
     var chat = ChatScript.empty
+    /// The posters' plans.
+    var marker = MarkerScript.empty
+    var ticker = TickerScript.empty
+    var billboard = BillboardScript.empty
 
     static let empty = StyleScript()
 
@@ -159,6 +177,9 @@ struct StyleScript: Sendable {
         }
         chapters = Self.chapters(of: lyrics)
         chat = ChatScript(lyrics: lyrics)
+        marker = MarkerScript(entries: entries)
+        ticker = TickerScript(entries: entries)
+        billboard = BillboardScript(lyrics: lyrics)
     }
 
     private static func chapters(of lyrics: Lyrics) -> [Chapter] {
@@ -263,6 +284,15 @@ struct KineticStageView: View {
             MapStyleView(chat: script.chat, time: time, size: baseSize)
         case .notifications:
             NotificationsView(chat: script.chat, time: time, size: baseSize)
+        case .cascade, .cascadeNight:
+            CascadeView(entries: script.entries, starts: script.starts, time: time, theme: style == .cascade ? .blue : .night,
+                        width: baseSize * PosterConfig.widthInBase)
+        case .marker:
+            MarkerView(script: script.marker, time: time, width: baseSize * PosterConfig.widthInBase)
+        case .ticker:
+            TickerView(script: script.ticker, time: time, width: baseSize * PosterConfig.widthInBase)
+        case .billboard:
+            BillboardView(script: script.billboard, time: time, width: baseSize * PosterConfig.widthInBase)
         case .constellation:
             if let chapter = script.chapter(at: time) {
                 // Quick at the start, so a constellation's first word isn't missed.
