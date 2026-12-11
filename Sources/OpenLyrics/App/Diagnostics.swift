@@ -153,10 +153,20 @@ enum Diagnostics {
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1220, height: 780), styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
         let host = NSHostingView(rootView: GalleryView(coordinator: coordinator, settings: settings, session: coordinator.session))
+        host.sizingOptions = []
         window.contentView = host
         window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
         window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        // How busy the window keeps the app while the preview plays.
+        func cpu() -> Double {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        }
+        let began = Date(), startCPU = cpu()
         RunLoop.main.run(until: Date().addingTimeInterval(Double(arguments.count > flag + 3 ? arguments[flag + 3] : "3") ?? 3))
+        print(String(format: "Window: %.0f%% of a core", (cpu() - startCPU) / Date().timeIntervalSince(began) * 100))
         let bounds = host.bounds
         if let rep = host.bitmapImageRepForCachingDisplay(in: bounds) {
             host.cacheDisplay(in: bounds, to: rep)
@@ -283,6 +293,57 @@ enum Diagnostics {
             time += step
         }
         print(directory.path)
+        exit(0)
+    }
+
+    /// Runs `--live-benchmark [style]` and exits, if asked: draws each moving style in a real
+    /// (offscreen) window for a few seconds of song at 60 fps, the way the overlay does, and prints
+    /// how much of a CPU core it took — layout, text and display included.
+    @MainActor
+    static func runLiveBenchmarkIfRequested() {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--live-benchmark") else { return }
+        let only = arguments.count > flag + 1 ? KineticStyle(rawValue: arguments[flag + 1]) : nil
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let script = StyleScript(lyrics: demoLyrics, scenes: .empty)
+        let colors = LyricColors.fromArtwork(accents: demoAccents)
+        final class Clock: ObservableObject, @unchecked Sendable { @Published var time: TimeInterval = 1 }
+        struct Stage: View {
+            @ObservedObject var clock: Clock
+            var style: KineticStyle
+            var script: StyleScript
+            var colors: LyricColors
+            var body: some View {
+                KineticStageView(style: style, lyrics: Diagnostics.demoLyrics, script: script, events: [], time: clock.time, icons: true,
+                                 colors: colors, baseSize: Settings.TextSize.large.pointSize * style.sizeFactor, beat: .none)
+            }
+        }
+        for style in KineticStyle.allCases where only == nil || style == only {
+            let clock = Clock()
+            let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1500, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+            let host = NSHostingView(rootView: Stage(clock: clock, style: style, script: script, colors: colors))
+            window.contentView = host
+            window.orderFrontRegardless()
+            // Play it for a few seconds the way the overlay does, ticking 60 times a second, and
+            // see how much of a CPU core it took.
+            func cpu() -> Double {
+                var usage = rusage()
+                getrusage(RUSAGE_SELF, &usage)
+                return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+            }
+            let seconds = Double(ProcessInfo.processInfo.environment["SECONDS_EACH"] ?? "3") ?? 3
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            let began = Date(), startCPU = cpu()
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { _ in
+                MainActor.assumeIsolated { clock.time = 1 + Date().timeIntervalSince(began) }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            RunLoop.main.run(until: began.addingTimeInterval(seconds))
+            timer.invalidate()
+            let share = (cpu() - startCPU) / Date().timeIntervalSince(began)
+            window.orderOut(nil)
+            print(String(format: "%@: %.0f%% of a core (%.1f ms a frame)", style.title, share * 100, share / 60 * 1000))
+        }
         exit(0)
     }
 

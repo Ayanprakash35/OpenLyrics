@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 — 2026-12-11
+
+- **Posters fill the screen.** On the lock screen (and in the window's preview) each poster now
+  covers the whole screen, edge to edge. A poster's own size zooms in from there; sizes picked for
+  the old, smaller card are reset once.
+- **Smoother Marker.** The move to the next phrase is one continuous sweep, the old page sliding off
+  as the new one slides in beside it, with a light motion blur instead of a heavy smear.
+- **Less lag.** The Ticker draws each racing page once and reuses it (about a third of the work it
+  took), Marker lays out its prose once per page, and the window no longer re-measures its whole
+  layout on every preview frame.
+
 ## 0.11.0 — 2026-12-11
 
 - **Several mixes.** Keep as many as you like, each with its own styles, pace and order: **+** beside

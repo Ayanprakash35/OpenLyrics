@@ -68,3 +68,21 @@ struct SavedMixTests {
         #expect(reloaded.styleScales[Settings.Style.marker.rawValue] == nil)
     }
 }
+
+@MainActor
+@Suite("Posters fill the screen")
+struct PosterFillTests {
+    @Test func oldPosterSizesAreClearedOnceButOthersKept() {
+        let name = "openlyrics-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        defaults.set(["ticker": 1.36, "billboard": 1.3, "stack": 0.8], forKey: "styleScales")
+        let settings = Settings(defaults: defaults)
+        #expect(settings.scale(for: .ticker) == 1)
+        #expect(settings.scale(for: .billboard) == 1)
+        #expect(settings.scale(for: .stack) == 0.8)
+        // A size picked afterwards stays.
+        settings.setScale(1.2, for: .ticker)
+        #expect(Settings(defaults: defaults).scale(for: .ticker) == 1.2)
+    }
+}

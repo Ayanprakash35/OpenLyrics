@@ -17,23 +17,26 @@ enum PosterConfig {
     static let corner: CGFloat = 0.028
 }
 
-/// The card a poster draws on: its own background, clipped to a rounded rectangle.
+/// The card a poster draws on: its own background, clipped to a rounded rectangle. Given a
+/// height too, it's the whole screen instead: edge to edge, no corners and no shadow.
 struct PosterCard<Background: View, Content: View>: View {
     var width: CGFloat
+    var height: CGFloat? = nil
     @ViewBuilder var background: (CGSize) -> Background
     @ViewBuilder var content: (CGSize) -> Content
 
     var body: some View {
-        let size = CGSize(width: width, height: width * PosterConfig.aspect)
+        let size = CGSize(width: width, height: height ?? width * PosterConfig.aspect)
+        let bleed = height != nil
         ZStack(alignment: .topLeading) {
             background(size)
             content(size)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .clipShape(RoundedRectangle(cornerRadius: width * PosterConfig.corner, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: bleed ? 0 : width * PosterConfig.corner, style: .continuous))
         // One shadow for the card, not one under every word.
         .compositingGroup()
-        .shadow(color: .black.opacity(0.35), radius: width * 0.02, y: width * 0.008)
+        .shadow(color: .black.opacity(bleed ? 0 : 0.35), radius: bleed ? 0 : width * 0.02, y: bleed ? 0 : width * 0.008)
     }
 }
 

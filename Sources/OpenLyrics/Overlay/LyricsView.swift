@@ -100,8 +100,25 @@ struct LyricsOverlayView: View {
                     .modifier(SceneLayers(events: scenes(at: time), time: time ?? 0, baseSize: style.fontSize * 1.9, colors: colors))
             }
         default:
-            kinetic(chosen, time: time)
+            if surface == .lockScreen, let kinetic = chosen.kinetic, kinetic.category == .posters {
+                poster(kinetic, chosen: chosen, time: time)
+            } else {
+                kinetic(chosen, time: time)
+            }
         }
+    }
+
+    /// A poster on the lock screen: the whole screen, edge to edge, past the margins the other
+    /// styles keep. Scale and the style's own size zoom in from there.
+    private func poster(_ kinetic: KineticStyle, chosen: Settings.Style, time: TimeInterval?) -> some View {
+        GeometryReader { proxy in
+            let zoom = settings.sizeScale * settings.scale(for: chosen)
+            KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: [], time: time,
+                             icons: settings.showIcons, colors: colors, baseSize: kineticSize(kinetic), beat: beat(at: time),
+                             posterSize: CGSize(width: proxy.size.width * zoom, height: proxy.size.height * zoom))
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .padding(EdgeInsets(top: -padding.top, leading: -padding.leading, bottom: -padding.bottom, trailing: -padding.trailing))
     }
 
     /// The beat to bounce to: from the lyrics' timing when Bounce to the Beat is on, and from the

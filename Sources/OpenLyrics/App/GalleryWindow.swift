@@ -18,7 +18,11 @@ final class GalleryWindowController: NSWindowController, NSWindowDelegate {
         window.minSize = NSSize(width: 1000, height: 640)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: GalleryView(coordinator: coordinator, settings: coordinator.settings, session: coordinator.session))
+        let host = NSHostingView(rootView: GalleryView(coordinator: coordinator, settings: coordinator.settings, session: coordinator.session))
+        // The window sets its own size; measuring the whole view tree for it on every preview
+        // frame is wasted work.
+        host.sizingOptions = []
+        window.contentView = host
         super.init(window: window)
         window.delegate = self
         window.center()
@@ -276,10 +280,10 @@ struct GalleryView: View {
                     .foregroundStyle(.white.opacity(0.75))
                     .padding(.top, 16)
                 }
+                // The whole mock screen: posters fill it; the rest keep clear of the clock.
                 GalleryPreview(style: previewStyle, mix: selection == .mix ? settings.mixStyles : nil, mixEvery: settings.mixEvery,
-                               settings: settings, accents: session.artworkAccents)
-                    .padding(.top, 100)
-                    .padding([.horizontal, .bottom], 24)
+                               settings: settings, accents: session.artworkAccents,
+                               inset: EdgeInsets(top: 100, leading: 24, bottom: 24, trailing: 24))
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.1)))
@@ -606,6 +610,8 @@ struct GalleryPreview: View {
     var mixEvery: Settings.MixInterval = .twoLines
     @ObservedObject var settings: Settings
     var accents: [PaletteColor]
+    /// Margin the styles other than posters keep inside the preview.
+    var inset = EdgeInsets()
 
     private static let songs: (words: (Lyrics, StyleScript), chat: (Lyrics, StyleScript)) = {
         let words = DemoContent.lyrics, chat = DemoContent.chatLyrics
@@ -652,9 +658,25 @@ struct GalleryPreview: View {
 
     @ViewBuilder
     private func content(_ style: Settings.Style, lyrics: Lyrics, script: StyleScript, time: TimeInterval, colors: LyricColors, area: CGSize) -> some View {
+        if let kinetic = style.kinetic, kinetic.category == .posters {
+            // Posters fill the screen, as they do on the lock screen.
+            let zoom = settings.sizeScale * settings.scale(for: style)
+            KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,
+                             colors: colors, baseSize: 34, beat: .none,
+                             posterSize: CGSize(width: area.width * zoom, height: area.height * zoom))
+                .frame(width: area.width, height: area.height)
+        } else {
+            inner(style, lyrics: lyrics, script: script, time: time, colors: colors,
+                  area: CGSize(width: max(1, area.width - inset.leading - inset.trailing), height: max(1, area.height - inset.top - inset.bottom)))
+                .padding(inset)
+        }
+    }
+
+    @ViewBuilder
+    private func inner(_ style: Settings.Style, lyrics: Lyrics, script: StyleScript, time: TimeInterval, colors: LyricColors, area: CGSize) -> some View {
         if let kinetic = style.kinetic {
             // Drawn at a size that fits the stage, rather than drawn big and scaled down.
-            let wide = kinetic.category == .screens ? 22.0 : kinetic.category == .posters ? PosterConfig.widthInBase + 0.6 : 13.0
+            let wide = kinetic.category == .screens ? 22.0 : 13.0
             let unit = 34 * kinetic.sizeFactor
             let fit = min(1, area.width / (unit * wide), area.height / (unit * (kinetic.height + 1))) * settings.sizeScale * settings.scale(for: style)
             KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,

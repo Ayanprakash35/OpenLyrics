@@ -266,7 +266,14 @@ final class Settings: ObservableObject {
         mixes = loaded
         let savedID = defaults.string(forKey: Key.activeMix).flatMap(UUID.init)
         activeMixID = savedID.flatMap { id in loaded.contains { $0.id == id } ? id : nil } ?? loaded[0].id
-        styleScales = defaults.dictionary(forKey: Key.styleScales) as? [String: Double] ?? [:]
+        var scales = defaults.dictionary(forKey: Key.styleScales) as? [String: Double] ?? [:]
+        // Posters now fill the screen at size 1; sizes set to blow up the old card would only crop it.
+        if !defaults.bool(forKey: Key.postersFill) {
+            for style in [Style.cascade, .cascadeNight, .marker, .ticker, .billboard] { scales[style.rawValue] = nil }
+            defaults.set(scales, forKey: Key.styleScales)
+            defaults.set(true, forKey: Key.postersFill)
+        }
+        styleScales = scales
         pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
@@ -342,6 +349,7 @@ final class Settings: ObservableObject {
         static let mixes = "mixes"
         static let activeMix = "activeMix"
         static let styleScales = "styleScales"
+        static let postersFill = "postersFill"
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let autoColors = "autoColors"

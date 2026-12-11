@@ -117,6 +117,8 @@ struct BillboardView: View {
     var script: BillboardScript
     var time: TimeInterval
     var width: CGFloat
+    /// The screen's height when it fills the screen; nil for a card.
+    var height: CGFloat? = nil
 
     private struct Placed: Identifiable {
         var id: Int
@@ -129,7 +131,7 @@ struct BillboardView: View {
     }
 
     var body: some View {
-        PosterCard(width: width) { size in
+        PosterCard(width: width, height: height) { size in
             glow(in: size)
         } content: { size in
             let current = script.block(at: time)

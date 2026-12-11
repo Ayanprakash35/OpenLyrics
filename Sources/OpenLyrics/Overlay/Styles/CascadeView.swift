@@ -69,6 +69,8 @@ struct CascadeView: View {
     var time: TimeInterval
     var theme: Theme
     var width: CGFloat
+    /// The screen's height when it fills the screen; nil for a card.
+    var height: CGFloat? = nil
 
     private struct Placed: Identifiable {
         var id: Int
@@ -85,7 +87,7 @@ struct CascadeView: View {
     }
 
     var body: some View {
-        PosterCard(width: width) { size in
+        PosterCard(width: width, height: height) { size in
             let colors = theme.background
             RadialGradient(colors: [Color(hex: colors.center), Color(hex: colors.edge)], center: UnitPoint(x: 0.5, y: 0.45),
                            startRadius: 0, endRadius: size.width * 0.62)
@@ -111,20 +113,26 @@ struct CascadeView: View {
         if word.fall > 0 {
             // Falling toward the viewer: down, wider and fading, smeared along its path — the
             // word as it was over the last few hundredths of a second, like a camera's exposure.
+            // Drawn in one canvas from a single laid-out copy of the word, which is far lighter
+            // than a view per sample.
             let samples = CascadeConfig.fallSamples
             let alpha = 1 - pow(0.1, 1 / Double(samples))
-            ZStack(alignment: .topLeading) {
-                ForEach(0..<samples, id: \.self) { sample in
-                    let f = max(0, word.fall - CascadeConfig.shutter / CascadeConfig.fallDuration * Double(sample) / Double(samples - 1))
-                    let drop = word.size * CGFloat(0.5 * f + 2.6 * f * f)
-                    let grow = 1 + 0.45 * CGFloat(f)
-                    text
-                        .scaleEffect(x: grow, y: 1 + 0.25 * CGFloat(f), anchor: .top)
-                        .offset(x: word.x, y: word.baseline - ascent + drop)
-                        .opacity(alpha * (1 - pow(f, 1.6)))
+            Canvas { context, _ in
+                let resolved = context.resolve(Text(word.text).font(PosterFont.geometric.font(size: word.size)).foregroundColor(word.color))
+                context.addFilter(.blur(radius: word.size * 0.02))
+                context.drawLayer { layer in
+                    for sample in 0..<samples {
+                        let f = max(0, word.fall - CascadeConfig.shutter / CascadeConfig.fallDuration * Double(sample) / Double(samples - 1))
+                        let drop = word.size * CGFloat(0.5 * f + 2.6 * f * f)
+                        var copy = layer
+                        copy.opacity = alpha * (1 - pow(f, 1.6))
+                        copy.translateBy(x: word.x, y: word.baseline - ascent + drop)
+                        copy.scaleBy(x: 1 + 0.45 * CGFloat(f), y: 1 + 0.25 * CGFloat(f))
+                        copy.draw(resolved, at: .zero, anchor: .topLeading)
+                    }
                 }
             }
-            .blur(radius: word.size * 0.02)
+            .allowsHitTesting(false)
         } else {
             text
                 .scaleEffect(word.scale, anchor: .topLeading)

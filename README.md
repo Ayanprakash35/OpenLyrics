@@ -100,12 +100,13 @@ Screens keep Apple's own colors and typeface, whatever you set under Look.
 
 ### Posters — words on a whole page
 
-Bigger than the rest: each draws a full card with its own background, type and colors.
+Bigger than the rest: on the lock screen each fills the whole screen, edge to edge, with its own
+background, type and colors. (On the desktop, where they'd cover your windows, they stay a card.)
 
 | Cascade | Cascade Night | Marker |
 | :---: | :---: | :---: |
 | <img src="docs/images/cascade.png" width="260"> | <img src="docs/images/cascade-night.png" width="260"> | <img src="docs/images/marker.png" width="260"> |
-| Lime on royal blue. The sung word is big, the next few wait in a little stair above it; when a word is done it drops out of sight in a streak of motion blur and the next grows down into its place, turning from cyan to lime. | The same cascade in lavender white and mint on black. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the view whips off to the next phrase — a different way each time, sometimes a zoom. |
+| Lime on royal blue. The sung word is big, the next few wait in a little stair above it; when a word is done it drops out of sight in a streak of motion blur and the next grows down into its place, turning from cyan to lime. | The same cascade in lavender white and mint on black. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the camera sweeps across to the next phrase, both pages on screen as it passes — a different way each time, sometimes a zoom. |
 
 | Ticker | Billboard |
 | :---: | :---: |
@@ -128,7 +129,8 @@ play it. With more than one, the menu bar lists them by name.
 ### A size for each style
 
 Some styles feel right bigger, some smaller. Pick a style in the list and set **<Style> size** under
-Look; it sticks to that style alone, in a mix too. **Scale** still sizes every style at once.
+Look; it sticks to that style alone, in a mix too. **Scale** still sizes every style at once. For a
+poster, 1 fills the screen and more zooms in.
 
 ## Colors
 

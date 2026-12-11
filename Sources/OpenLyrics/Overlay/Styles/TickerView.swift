@@ -34,6 +34,8 @@ enum TickerConfig {
     ]
     /// Words beyond the near neighbors that run the row out to the card's edges.
     static let outerWords = 14
+    /// Different racing pages drawn per song and size, dealt out a jump at a time.
+    static let pages = 8
 
     static let box = Color(hex: 0xE5EE3E)
     static let boxText = Color(hex: 0x1E2AE0)
@@ -84,9 +86,12 @@ struct TickerView: View {
     var script: TickerScript
     var time: TimeInterval
     var width: CGFloat
+    /// The screen's height when it fills the screen; nil for a card.
+    var height: CGFloat? = nil
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        PosterCard(width: width) { size in
+        PosterCard(width: width, height: height) { size in
             RadialGradient(colors: [Color(hex: 0xE4E7FF), Color(hex: 0xBAC2F3)], center: UnitPoint(x: 0.52, y: 0.42),
                            startRadius: size.width * 0.08, endRadius: size.width * 0.66)
         } content: { size in
@@ -181,11 +186,31 @@ struct TickerView: View {
         let since = time - Double(jump) * TickerConfig.jumpEvery
         // Each jump lands with a quick sideways judder, smeared as it settles.
         let settle = CGFloat(max(0, 1 - since / 0.05))
-        return stretch(jump, in: size)
-            .streakBlur(size.width * 0.02 * settle, angle: .zero, across: 0.5, copies: 2)
-            .opacity(min(1, 0.6 + since / 0.05))
-            .offset(x: -size.width * 0.014 * settle)
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
+        // The page only changes at a jump, so each one is drawn once, blurs and all, and reused
+        // from then on: a handful of pages, stepping three or four along each jump so the same
+        // one never shows twice running.
+        let pick = (jump * 3 + jump / TickerConfig.pages) % TickerConfig.pages
+        let pad = size.width * TickerConfig.blurType
+        return Group {
+            if let image = TickerPages.shared.page(pick, key: pageKey(size), render: {
+                stretch(pick, in: size).padding(pad)
+            }) {
+                Image(decorative: image, scale: displayScale)
+                    .resizable()
+                    .frame(width: size.width + pad * 2, height: size.height + pad * 2)
+                    .offset(x: -pad, y: -pad)
+            }
+        }
+        .streakBlur(size.width * 0.02 * settle, angle: .zero, across: 0.5, copies: 2)
+        .opacity(min(1, 0.6 + since / 0.05))
+        .offset(x: -size.width * 0.014 * settle)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    private func pageKey(_ size: CGSize) -> TickerPages.Key {
+        TickerPages.Key(width: Int(size.width.rounded()), height: Int(size.height.rounded()), scale: displayScale,
+                        words: script.entries.count, first: script.entries.first?.word.start ?? 0,
+                        text: script.entries.prefix(8).map(\.word.text).joined(separator: " "))
     }
 
     /// The page full of the song: lines from the top edge to the bottom, every one running off
@@ -272,5 +297,38 @@ private struct BandBlur: ViewModifier {
         } else {
             content.streakBlur(max(streak, 1), angle: .zero, across: max(blur, 0.5), copies: 3)
         }
+    }
+}
+
+/// The racing pages, each drawn once into a bitmap. Drawing a page means laying out and blurring
+/// some thirty long lines, far too much to redo every frame; showing a bitmap costs next to nothing.
+@MainActor
+final class TickerPages {
+    static let shared = TickerPages()
+
+    struct Key: Hashable {
+        var width: Int
+        var height: Int
+        var scale: CGFloat
+        var words: Int
+        var first: TimeInterval
+        var text: String
+    }
+
+    /// Pages by size and song. A few are kept, so the window's preview and the overlay can both
+    /// show the ticker without redrawing each other's pages.
+    private var images: [Key: [Int: CGImage]] = [:]
+    private var used: [Key] = []
+
+    func page(_ page: Int, key: Key, render: () -> some View) -> CGImage? {
+        used.removeAll { $0 == key }
+        used.append(key)
+        while used.count > 3 { images[used.removeFirst()] = nil }
+        if let image = images[key]?[page] { return image }
+        let renderer = ImageRenderer(content: render())
+        renderer.scale = key.scale
+        let image = renderer.cgImage
+        images[key, default: [:]][page] = image
+        return image
     }
 }

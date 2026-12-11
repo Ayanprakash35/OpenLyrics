@@ -220,6 +220,10 @@ struct KineticStageView: View {
     var colors: LyricColors
     var baseSize: CGFloat
     var beat: Beat
+    /// For the posters: the screen to fill. Nil draws them as a card sized from the base size.
+    var posterSize: CGSize? = nil
+
+    private var posterWidth: CGFloat { posterSize?.width ?? baseSize * PosterConfig.widthInBase }
 
     var body: some View {
         let bridge = style.category != .kinetic ? nil : events.first { $0.kind == .constellation }
@@ -239,7 +243,7 @@ struct KineticStageView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: baseSize * style.height)
+        .frame(height: posterSize?.height ?? baseSize * style.height)
         // iMessage's base size is its text size; its effects are drawn at a word style's scale.
         .modifier(SceneLayers(events: events, time: time ?? 0, baseSize: style == .imessage ? baseSize * 2.8 : baseSize, colors: colors))
     }
@@ -286,13 +290,13 @@ struct KineticStageView: View {
             NotificationsView(chat: script.chat, time: time, size: baseSize)
         case .cascade, .cascadeNight:
             CascadeView(entries: script.entries, starts: script.starts, time: time, theme: style == .cascade ? .blue : .night,
-                        width: baseSize * PosterConfig.widthInBase)
+                        width: posterWidth, height: posterSize?.height)
         case .marker:
-            MarkerView(script: script.marker, time: time, width: baseSize * PosterConfig.widthInBase)
+            MarkerView(script: script.marker, time: time, width: posterWidth, height: posterSize?.height)
         case .ticker:
-            TickerView(script: script.ticker, time: time, width: baseSize * PosterConfig.widthInBase)
+            TickerView(script: script.ticker, time: time, width: posterWidth, height: posterSize?.height)
         case .billboard:
-            BillboardView(script: script.billboard, time: time, width: baseSize * PosterConfig.widthInBase)
+            BillboardView(script: script.billboard, time: time, width: posterWidth, height: posterSize?.height)
         case .constellation:
             if let chapter = script.chapter(at: time) {
                 // Quick at the start, so a constellation's first word isn't missed.

@@ -6,6 +6,7 @@ Diagnostics.runColorsIfRequested()
 Diagnostics.runFeaturesIfRequested()
 Diagnostics.runSnapshotIfRequested()
 Diagnostics.runFramesIfRequested()
+Diagnostics.runLiveBenchmarkIfRequested()
 Diagnostics.runWindowShotIfRequested()
 Diagnostics.runBenchmarkIfRequested()
 

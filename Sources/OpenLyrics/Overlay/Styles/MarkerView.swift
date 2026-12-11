@@ -17,8 +17,8 @@ enum MarkerConfig {
     /// Rows drawn above and below the phrase's row.
     static let rowsAround = 12
     /// The whip to the next phrase: out, then in, around its first word.
-    static let whipOut: TimeInterval = 0.22
-    static let whipIn: TimeInterval = 0.22
+    static let whipOut: TimeInterval = 0.3
+    static let whipIn: TimeInterval = 0.3
     /// The new page lands this long before the phrase's first word.
     static let landBefore: TimeInterval = 0.12
     /// Range of spots a phrase lands at across the card, and of its row down it.
@@ -197,40 +197,64 @@ struct MarkerView: View {
     var script: MarkerScript
     var time: TimeInterval
     var width: CGFloat
+    /// The screen's height when it fills the screen; nil for a card.
+    var height: CGFloat? = nil
 
     var body: some View {
-        PosterCard(width: width) { _ in
+        PosterCard(width: width, height: height) { _ in
             MarkerConfig.page.color
         } content: { size in
             if !script.chunks.isEmpty {
                 let index = script.chunk(at: time)
-                let next = index + 1 < script.chunks.count ? script.chunks[index + 1].start : .infinity
-                let start = script.chunks[index].start
                 let row = size.height / MarkerConfig.rowsPerCard
-                // Leaving takes the next phrase's move; arriving, this one's.
-                let leaving = Motion.clamp((time - (next - MarkerConfig.landBefore - MarkerConfig.whipOut)) / MarkerConfig.whipOut)
-                let arriving = index == 0 ? 1 : Motion.clamp((time - (start - MarkerConfig.landBefore)) / MarkerConfig.whipIn)
-                let move = leaving > 0 && index + 1 < script.chunks.count ? script.chunks[index + 1] : script.chunks[index]
-                let away = leaving > 0 ? leaving * leaving : (1 - arriving) * (1 - arriving) * -1
-                let focus = leaving > 0 ? min(1, leaving * 2.5) : 1 - arriving
-                if move.zoom {
-                    // A punch in: the old page rushes at you as it blurs, the new one comes up from afar.
-                    page(script.chunks[index], size: size, row: row)
-                        .scaleEffect(away >= 0 ? 1 + 2.2 * away : 1 - 0.55 * abs(away))
-                        .blur(radius: row * (0.07 * focus + 0.5 * abs(away)))
-                        .opacity(1 - 0.6 * abs(away))
+                // A move runs across each change of page, half before it and half after, with both
+                // pages on screen side by side, like one camera sweeping over a big sheet.
+                let switchAt = { (chunk: Int) in script.chunks[chunk].start - MarkerConfig.landBefore }
+                let outgoing: Int? = index + 1 < script.chunks.count && time >= switchAt(index + 1) - MarkerConfig.whipOut ? index
+                    : index > 0 && time < switchAt(index) + MarkerConfig.whipIn ? index - 1 : nil
+                if let from = outgoing {
+                    let to = from + 1
+                    let progress = Motion.clamp((time - (switchAt(to) - MarkerConfig.whipOut)) / (MarkerConfig.whipOut + MarkerConfig.whipIn))
+                    move(from: script.chunks[from], to: script.chunks[to], progress: progress, size: size, row: row)
                 } else {
-                    let angle = Angle.degrees(move.whip)
-                    let direction = CGPoint(x: cos(angle.radians), y: sin(angle.radians))
-                    // As far as a card's width sideways, a card's height up or down.
-                    let reach = 0.95 / (pow(direction.x, 2) + pow(direction.y / PosterConfig.aspect, 2)).squareRoot()
-                    let travel = size.width * reach * away
                     page(script.chunks[index], size: size, row: row)
-                        .blur(radius: row * 0.07 * focus)
-                        .streakBlur(size.width * 0.3 * abs(away), angle: angle, across: row * 0.04)
-                        .offset(x: -direction.x * travel, y: -direction.y * travel)
                 }
             }
+        }
+    }
+
+    /// The sweep from one page to the next: eased in and out, smeared along the way in proportion
+    /// to its speed. A zoom pushes into the old page while the new one comes up out of it.
+    @ViewBuilder
+    private func move(from: MarkerScript.Chunk, to: MarkerScript.Chunk, progress: Double, size: CGSize, row: CGFloat) -> some View {
+        let eased = CGFloat(progress * progress * (3 - 2 * progress))
+        // Speed through the move: 0 at either end, 1 in the middle.
+        let speed = CGFloat(4 * progress * (1 - progress))
+        if to.zoom {
+            ZStack {
+                page(from, size: size, row: row)
+                    .scaleEffect(1 + 1.6 * eased)
+                    .opacity(Double(1 - eased))
+                page(to, size: size, row: row)
+                    .scaleEffect(0.55 + 0.45 * eased)
+                    .opacity(Double(min(1, eased * 1.6)))
+            }
+            .blur(radius: row * 0.12 * speed)
+        } else {
+            let angle = Angle.degrees(to.whip)
+            let direction = CGPoint(x: cos(angle.radians), y: sin(angle.radians))
+            // A card's width sideways or a card's height up or down, so the pages sit edge to edge.
+            let reach = 1.0 / (pow(direction.x, 2) + pow(direction.y / (size.height / size.width), 2)).squareRoot()
+            let span = size.width * reach
+            ZStack(alignment: .topLeading) {
+                // Each page clipped to the card, or the long rows of one run over the other.
+                page(from, size: size, row: row).clipped()
+                    .offset(x: -direction.x * span * eased, y: -direction.y * span * eased)
+                page(to, size: size, row: row).clipped()
+                    .offset(x: direction.x * span * (1 - eased), y: direction.y * span * (1 - eased))
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .streakBlur(size.width * 0.045 * speed, angle: angle, across: row * 0.06 * speed + 0.5, copies: 5)
         }
     }
 
@@ -266,14 +290,11 @@ struct MarkerView: View {
         let sansTop = PosterFont.heavy.ascent * type
 
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(chunk.above.enumerated()), id: \.offset) { number, text in
-                proseRow(text, font: serif, size: type).offset(x: left, y: baseline - row * CGFloat(number + 1) - serifTop)
-            }
-            ForEach(Array(chunk.below.enumerated()), id: \.offset) { number, text in
-                proseRow(text, font: serif, size: type).offset(x: left, y: baseline + row * CGFloat(number + 1) - serifTop)
-            }
-            proseRow(chunk.before, font: serif, size: type).offset(x: left, y: baseline - serifTop)
-            proseRow(chunk.after, font: serif, size: type).offset(x: phraseX + phraseWidth, y: baseline - serifTop)
+            // The prose only moves as one, so it's laid out once per page and slid about whole.
+            MarkerPageProse(above: chunk.above, below: chunk.below, before: chunk.before, after: chunk.after,
+                        afterX: beforeWidth + phraseWidth, italic: chunk.italic, type: type, row: row)
+                .equatable()
+                .offset(x: left, y: baseline - serifTop)
             if sung {
                 RoundedRectangle(cornerRadius: type * 0.3, style: .continuous)
                     .fill(MarkerConfig.marker)
@@ -293,9 +314,6 @@ struct MarkerView: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    private func proseRow(_ text: String, font: PosterFont, size: CGFloat) -> some View {
-        Text(text).font(font.font(size: size)).foregroundStyle(MarkerConfig.prose).fixedSize()
-    }
 
     private func phrase(_ words: [LensLayout.Entry], lefts: [CGFloat], size: CGFloat, color: Color) -> some View {
         ZStack(alignment: .topLeading) {
@@ -305,5 +323,41 @@ struct MarkerView: View {
             }
         }
         .frame(width: (lefts.last ?? 0) + size * 8, height: size * 1.6, alignment: .topLeading)
+    }
+}
+
+/// The page's prose around the phrase, placed from the start of its row: the rows above and below,
+/// the words before and after. It only changes with the page, so it isn't redrawn as the page pans.
+private struct MarkerPageProse: View, Equatable {
+    var above: [String]
+    var below: [String]
+    var before: String
+    var after: String
+    var afterX: CGFloat
+    var italic: Bool
+    var type: CGFloat
+    var row: CGFloat
+
+    var body: some View {
+        // One canvas, no layout: the rows are drawn straight in, top row first.
+        let font: PosterFont = italic ? .serifItalic : .serif
+        let rows = above.reversed() + [before] + below
+        let width = max(rows.map { font.width($0, size: type) }.max() ?? 0, afterX + font.width(after, size: type)) + type
+        let height = row * CGFloat(rows.count) + type
+        let top = row * CGFloat(above.count)
+        Canvas(rendersAsynchronously: false) { context, _ in
+            for (number, text) in rows.enumerated() {
+                context.draw(line(text, font), at: CGPoint(x: 0, y: row * CGFloat(number)), anchor: .topLeading)
+            }
+            context.draw(line(after, font), at: CGPoint(x: afterX, y: top), anchor: .topLeading)
+        }
+        .frame(width: width, height: height)
+        .offset(y: -top)
+        .frame(width: 0, height: 0, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+
+    private func line(_ text: String, _ font: PosterFont) -> Text {
+        Text(text).font(font.font(size: type)).foregroundColor(MarkerConfig.prose)
     }
 }
