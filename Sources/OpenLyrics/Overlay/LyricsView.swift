@@ -47,16 +47,22 @@ struct LyricsOverlayView: View {
 
     @State private var pace = FramePace()
 
+    /// Sooner by the overall and this song's offsets; later by the time the sound takes to reach you.
+    private var offset: TimeInterval {
+        settings.syncOffset + settings.songOffset(for: session.track?.identity)
+            - (settings.matchOutputDelay ? OutputDelay.shared.seconds : 0)
+    }
+
     private var frames: some View {
         Group {
             if session.isPlaying, session.hasSyncedLyrics {
                 // 60 fps around word changes, 20 otherwise; half that with Save Energy (see FramePace).
                 TimelineView(PacedSchedule(pace: pace)) { _ in
-                    frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: settings.syncOffset))
+                    frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: offset))
                 }
             } else {
                 // Paused: one still frame, no timeline.
-                frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: settings.syncOffset))
+                frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: offset))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)

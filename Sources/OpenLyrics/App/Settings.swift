@@ -89,7 +89,7 @@ final class Settings: ObservableObject {
     }
 
     /// Steps the timing menu items nudge the offset by, in seconds.
-    static let offsetStep: TimeInterval = 0.25
+    static let offsetStep: TimeInterval = 0.1
     static let offsetRange: ClosedRange<TimeInterval> = -5...5
 
     private let defaults: UserDefaults
@@ -225,6 +225,19 @@ final class Settings: ObservableObject {
     /// Seconds added to the playback position before choosing what to show: positive shows lyrics
     /// sooner, for lyrics that lag the music.
     @Published var syncOffset: TimeInterval { didSet { defaults.set(syncOffset, forKey: Key.syncOffset) } }
+    /// Waits for the output device's delay (Bluetooth headphones, AirPlay), so the words land with
+    /// the sound you hear rather than the sound the player sends.
+    @Published var matchOutputDelay: Bool { didSet { defaults.set(matchOutputDelay, forKey: Key.matchOutputDelay) } }
+    /// Each song's own nudge, by track identity, on top of the overall offset.
+    @Published var songOffsets: [String: Double] { didSet { defaults.set(songOffsets, forKey: Key.songOffsets) } }
+
+    func songOffset(for track: String?) -> TimeInterval { track.flatMap { songOffsets[$0] } ?? 0 }
+
+    func nudgeSongOffset(by delta: TimeInterval, for track: String) {
+        let nudged = ((songOffset(for: track) + delta) / Self.offsetStep).rounded() * Self.offsetStep
+        let clamped = min(max(nudged, Self.offsetRange.lowerBound), Self.offsetRange.upperBound)
+        songOffsets[track] = abs(clamped) < 0.001 ? nil : clamped
+    }
     @Published var players: Set<NowPlayingMonitor.Player> {
         didSet { defaults.set(players.map(\.rawValue).sorted(), forKey: Key.players) }
     }
@@ -293,10 +306,19 @@ final class Settings: ObservableObject {
         showNextLine = defaults.bool(forKey: Key.showNextLine)
         keepAwakeWhenLocked = defaults.bool(forKey: Key.keepAwakeWhenLocked)
         syncOffset = min(max(defaults.double(forKey: Key.syncOffset), Self.offsetRange.lowerBound), Self.offsetRange.upperBound)
+        matchOutputDelay = defaults.object(forKey: Key.matchOutputDelay) as? Bool ?? true
+        songOffsets = defaults.dictionary(forKey: Key.songOffsets) as? [String: Double] ?? [:]
         let storedPlayers = (defaults.stringArray(forKey: Key.players) ?? []).compactMap(NowPlayingMonitor.Player.init)
         players = defaults.object(forKey: Key.players) == nil ? Set(NowPlayingMonitor.Player.allCases) : Set(storedPlayers)
         let storedProviders = (defaults.stringArray(forKey: Key.providers) ?? []).compactMap(LyricsProviderID.init)
-        providers = defaults.object(forKey: Key.providers) == nil ? Set(LyricsProviderID.allCases) : Set(storedProviders)
+        var chosen = defaults.object(forKey: Key.providers) == nil ? Set(LyricsProviderID.allCases) : Set(storedProviders)
+        // Kugou arrived later: switch it on once for anyone who'd already picked their sources.
+        if !defaults.bool(forKey: Key.kugouAdded) {
+            chosen.insert(.kugou)
+            defaults.set(chosen.map(\.rawValue).sorted(), forKey: Key.providers)
+            defaults.set(true, forKey: Key.kugouAdded)
+        }
+        providers = chosen
         LyricFont.current = font
     }
 
@@ -366,6 +388,9 @@ final class Settings: ObservableObject {
         static let showNextLine = "showNextLine"
         static let keepAwakeWhenLocked = "keepAwakeWhenLocked"
         static let syncOffset = "syncOffset"
+        static let matchOutputDelay = "matchOutputDelay"
+        static let songOffsets = "songOffsets"
+        static let kugouAdded = "kugouAdded"
         static let players = "players"
         static let providers = "providers"
         static let lockScreenSpaceLevel = "lockScreenSpaceLevel"

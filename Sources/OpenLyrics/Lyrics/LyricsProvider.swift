@@ -9,12 +9,13 @@ enum LyricsNetworkConfig {
 }
 
 enum LyricsProviderID: String, CaseIterable, Codable, Sendable {
-    case lrclib, netease
+    case lrclib, netease, kugou
 
     var displayName: String {
         switch self {
         case .lrclib: "LRCLIB"
         case .netease: "NetEase Cloud Music"
+        case .kugou: "Kugou Music"
         }
     }
 }

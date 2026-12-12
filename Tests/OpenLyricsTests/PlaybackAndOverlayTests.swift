@@ -174,15 +174,16 @@ struct SettingsTests {
         #expect(reloaded.position == .top)
         #expect(reloaded.players == [.spotify])
         #expect(reloaded.providers.isEmpty)
-        #expect(reloaded.syncOffset == 0.25)
+        #expect(reloaded.syncOffset == Settings.offsetStep)
     }
 
     @Test func offsetStaysOnStepsAndInRange() {
         let settings = Settings(defaults: freshDefaults())
         for _ in 0..<100 { settings.nudgeOffset(by: Settings.offsetStep) }
         #expect(settings.syncOffset == Settings.offsetRange.upperBound)
-        settings.syncOffset = 0.1
+        // Off a step, a nudge lands back on one.
+        settings.syncOffset = 0.27
         settings.nudgeOffset(by: -Settings.offsetStep)
-        #expect(settings.syncOffset == -0.25)
+        #expect(abs(settings.syncOffset - 0.2) < 1e-9)
     }
 }

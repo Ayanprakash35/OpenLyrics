@@ -19,6 +19,9 @@ enum LyricsServiceConfig {
     static let decisiveRank = 1.12
     /// Seconds to keep waiting for a better answer once a synced match is in. Sane range: 0.5–3.
     static let gracePeriod: TimeInterval = 1.5
+    /// Longer, when what's in only times whole lines: word timing from a slower provider is worth
+    /// the wait, since guessed word times run early or late. Sane range: 2–6.
+    static let lineGracePeriod: TimeInterval = 3.5
     /// Seconds a provider that couldn't be reached is left out of lookups, so a blocked or down
     /// service doesn't hold every song up until it times out. Sane range: 60–1800.
     static let unreachableCooldown: TimeInterval = 300
@@ -37,16 +40,18 @@ actor LyricsService {
     private let cache: LyricsCache?
     private let decisiveRank: Double
     private let gracePeriod: TimeInterval
+    private let lineGracePeriod: TimeInterval
     private let unreachableCooldown: TimeInterval
     private let now: @Sendable () -> Date
     /// When each provider that recently failed may be asked again.
     private var sittingOutUntil: [LyricsProviderID: Date] = [:]
 
     init(
-        providers: [any LyricsProvider] = [LRCLibProvider(), NetEaseProvider()],
+        providers: [any LyricsProvider] = [LRCLibProvider(), NetEaseProvider(), KugouProvider()],
         cache: LyricsCache? = .standard,
         decisiveRank: Double = LyricsServiceConfig.decisiveRank,
         gracePeriod: TimeInterval = LyricsServiceConfig.gracePeriod,
+        lineGracePeriod: TimeInterval? = nil,
         unreachableCooldown: TimeInterval = LyricsServiceConfig.unreachableCooldown,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -54,6 +59,7 @@ actor LyricsService {
         self.cache = cache
         self.decisiveRank = decisiveRank
         self.gracePeriod = gracePeriod
+        self.lineGracePeriod = max(gracePeriod, lineGracePeriod ?? LyricsServiceConfig.lineGracePeriod)
         self.unreachableCooldown = unreachableCooldown
         self.now = now
     }
@@ -92,6 +98,7 @@ actor LyricsService {
         var unreachable: [LyricsProviderID] = []
         let decisiveRank = self.decisiveRank
         let gracePeriod = self.gracePeriod
+        let lineGracePeriod = self.lineGracePeriod
         await withTaskGroup(of: Event.self) { group in
             for provider in active {
                 group.addTask {
@@ -104,6 +111,7 @@ actor LyricsService {
             }
             var pending = active.count
             var graceStarted = false
+            var wordGraceStarted = false
             events: while let event = await group.next() {
                 switch event {
                 case .graceOver:
@@ -118,10 +126,14 @@ actor LyricsService {
                         let description = match.map { "\($0.lyrics.kind.rawValue), confidence \(String(format: "%.2f", $0.confidence))" } ?? "nothing"
                         logger.info("\(id.displayName, privacy: .public): \(description, privacy: .public)")
                         if let match, Self.rank(match) >= decisiveRank { break events }
-                        if let match, match.lyrics.isSynced, !graceStarted, pending > 0 {
+                        if let match, match.lyrics.isSynced, pending > 0,
+                           !graceStarted || (match.lyrics.kind == .wordSynced && !wordGraceStarted) {
+                            // Word timing in: a short wait for anything better. Only lines: longer.
+                            let wait = match.lyrics.kind == .wordSynced ? gracePeriod : lineGracePeriod
                             graceStarted = true
+                            if match.lyrics.kind == .wordSynced { wordGraceStarted = true }
                             group.addTask {
-                                try? await Task.sleep(for: .seconds(gracePeriod))
+                                try? await Task.sleep(for: .seconds(wait))
                                 return .graceOver
                             }
                         }
@@ -186,7 +198,7 @@ struct LyricsCache: Sendable {
     /// Days found lyrics are kept. Sane range: 30–365.
     static let foundLifetimeDays = 120.0
     /// Bumped whenever the stored format or the parsers change, so stale entries are ignored.
-    static let formatVersion = 1
+    static let formatVersion = 2
 
     let directory: URL
 

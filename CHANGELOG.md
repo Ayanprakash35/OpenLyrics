@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0 — 2026-12-12
+
+- **Lyrics land with what you hear.** OpenLyrics now waits out your output's delay, read from
+  macOS: about a fifth of a second on Bluetooth headphones, more on AirPlay. Before, lyrics ran
+  that much early on every song. **Match headphone delay** under Lyrics turns it off.
+- **Word timing for far more songs.** A new source, Kugou Music, has word-by-word timing for
+  many songs NetEase only times by the line, so words no longer run on a guess. A line-timed
+  answer now waits a little longer in case a word-timed one is on its way. Saved lyrics are looked
+  up again once to pick this up.
+- **A nudge for one song.** **This song** under Lyrics › Timing sets one song sooner or later and
+  remembers it for that song alone; **Every song** still shifts them all. Steps are 0.1 s now.
+
 ## 0.12.1 — 2026-12-11
 
 - **The lock screen's clock over posters.** A poster that fills the lock screen now draws the date

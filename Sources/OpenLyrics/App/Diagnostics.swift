@@ -28,7 +28,7 @@ enum Diagnostics {
         let semaphore = DispatchSemaphore(value: 0)
         Task.detached {
             print("Looking up \"\(query.searchTitle)\" by \(query.searchArtist), length \(query.duration.map { "\($0) s" } ?? "unknown")")
-            for provider in [LRCLibProvider(), NetEaseProvider()] as [any LyricsProvider] {
+            for provider in [LRCLibProvider(), NetEaseProvider(), KugouProvider()] as [any LyricsProvider] {
                 do {
                     let match = try await provider.lyrics(for: query)
                     print("  \(provider.id.displayName): \(describe(match))")

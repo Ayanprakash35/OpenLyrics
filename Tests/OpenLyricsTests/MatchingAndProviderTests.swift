@@ -249,11 +249,20 @@ struct LyricsServiceTimingTests {
         let service = LyricsService(providers: [
             FakeProvider(id: .lrclib, answer: .success(ProviderMatch(lyrics: lyrics(.lineSynced, from: "A"), confidence: 1))),
             FakeProvider(id: .netease, answer: .success(ProviderMatch(lyrics: lyrics(.wordSynced, from: "B"), confidence: 1)), delay: .seconds(10)),
-        ], cache: nil, gracePeriod: 0.3)
+        ], cache: nil, gracePeriod: 0.3, lineGracePeriod: 0.5)
         var result: LyricsLookup?
         let time = await elapsed { result = await service.lookup(query, using: both) }
         #expect(result == .found(lyrics(.lineSynced, from: "A")))
         #expect(time < .seconds(2))
+    }
+
+    @Test func lineTimingWaitsLongerForWordTiming() async {
+        // Past the short grace period, but within the longer one kept for line-only answers.
+        let service = LyricsService(providers: [
+            FakeProvider(id: .lrclib, answer: .success(ProviderMatch(lyrics: lyrics(.lineSynced, from: "A"), confidence: 1))),
+            FakeProvider(id: .kugou, answer: .success(ProviderMatch(lyrics: lyrics(.wordSynced, from: "C"), confidence: 1)), delay: .milliseconds(900)),
+        ], cache: nil, gracePeriod: 0.3, lineGracePeriod: 2)
+        #expect(await service.lookup(query, using: both) == .found(lyrics(.wordSynced, from: "C")))
     }
 
     @Test func anUnreachableProviderSitsOutThenComesBack() async {

@@ -228,13 +228,15 @@ window.
 
 - *No access to Music/Spotify* — choose **Allow Access in System Settings…**, turn on your player
   under OpenLyrics in **Automation**, then **Try Again**.
-- *No lyrics found* — neither source has synced lyrics for this recording; live and alternate
+- *No lyrics found* — no source has synced lyrics for this recording; live and alternate
   versions often don't.
 - *Lyrics services unreachable* — OpenLyrics retries every 30 seconds. Some networks block
-  `lrclib.net`; NetEase usually still works, and OpenLyrics stops waiting for a blocked source.
+  `lrclib.net`; NetEase and Kugou usually still work, and OpenLyrics stops waiting for a blocked source.
 
-**Lyrics run early or late.** Use **Timing › Show Lyrics Sooner / Later**. The offset stays until
-you reset it.
+**Lyrics run early or late.** OpenLyrics already waits out your headphones' or speakers' delay
+(Bluetooth adds about a fifth of a second; **Match headphone delay** under Lyrics). If one song is
+still off, set **This song** sooner or later under **Lyrics › Timing**: it's remembered for that
+song alone. **Every song** shifts them all.
 
 **Apple Music pauses for a moment when I lock or unlock.** Apple Music does that whenever an app
 is *recording the screen*: it re-checks its copy protection as the recording stops at lock and
@@ -269,8 +271,9 @@ log stream --level info --predicate 'subsystem == "com.openlyrics.app"'
 1. **What's playing.** Music and Spotify announce playback changes; OpenLyrics listens, and asks
    the player over AppleScript for the track, its artwork, and — every 1¼ seconds while playing —
    the position and length. A clock carries the position forward smoothly between samples.
-2. **Finding lyrics.** LRCLIB and NetEase are asked at once, and the lookup ends as soon as a
-   word-timed exact match arrives (or 1.5 s after any synced one). Results are matched by title —
+2. **Finding lyrics.** LRCLIB, NetEase and Kugou are asked at once, and the lookup ends as soon as
+   a word-timed exact match arrives (or 1.5 s after one that's word-timed, 3.5 s after one that only
+   times lines, since guessed word times run early or late). Results are matched by title —
    with "Remastered", "Radio Edit" and the like removed — artist and length, then cached.
 3. **Colors.** The cover is shrunk, converted to CIELAB and clustered; distinct, vivid color
    families become the palette. Apple Music doesn't hand over the artwork of streamed songs, so
@@ -326,7 +329,7 @@ diagnostics flags (`--snapshot`, `--lookup`, `--demo`) and the ground rules.
 - Inspired by [Verci](https://verci.xyz).
 - Now-playing detection, album colors and beat detection come from
   [Open Glow](https://github.com/Ayanprakash35/Open-glow).
-- Lyrics from [LRCLIB](https://lrclib.net) and NetEase Cloud Music.
+- Lyrics from [LRCLIB](https://lrclib.net), NetEase Cloud Music and Kugou Music.
 - Icons are Apple's SF Symbols and emoji.
 
 ## License

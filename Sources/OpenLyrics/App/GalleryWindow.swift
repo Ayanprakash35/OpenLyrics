@@ -63,6 +63,7 @@ struct GalleryView: View {
     let coordinator: LyricsCoordinator
     @ObservedObject var settings: Settings
     @ObservedObject var session: LyricsSession
+    @ObservedObject private var outputDelay = OutputDelay.shared
     @State private var selection: Selection
     @State private var tab: Tab = .look
     @State private var playerPanel: NowPlayingMonitor.Player?
@@ -491,13 +492,38 @@ struct GalleryView: View {
         }
     }
 
+    static func describeOffset(_ offset: TimeInterval) -> String {
+        offset == 0 ? "In sync" : offset > 0 ? String(format: "%.2f s sooner", offset) : String(format: "%.2f s later", -offset)
+    }
+
+    /// What the lyrics wait for: the sound's trip to your ears.
+    private var outputDelayNote: String {
+        let name = outputDelay.deviceName.isEmpty ? "this output" : outputDelay.deviceName
+        let wait = String(format: "%.2f s", outputDelay.seconds)
+        return settings.matchOutputDelay
+            ? "Lyrics wait \(wait) for \(name) to play the sound. Sooner or later for this song is remembered for it alone."
+            : "\(name) plays the sound \(wait) after the player. Sooner or later for this song is remembered for it alone."
+    }
+
     @ViewBuilder
     private var lyricsTab: some View {
-        Section("Timing") {
-            Stepper(value: Binding(get: { settings.syncOffset }, set: { settings.syncOffset = $0 }), in: Settings.offsetRange, step: Settings.offsetStep) {
-                Text(settings.syncOffset == 0 ? "In sync" : settings.syncOffset > 0 ? String(format: "%.2f s sooner", settings.syncOffset) : String(format: "%.2f s later", -settings.syncOffset))
+        Section {
+            if let track = session.track {
+                Stepper(value: Binding(get: { settings.songOffset(for: track.identity) },
+                                       set: { settings.nudgeSongOffset(by: $0 - settings.songOffset(for: track.identity), for: track.identity) }),
+                        in: Settings.offsetRange, step: Settings.offsetStep) {
+                    LabeledContent("This song", value: Self.describeOffset(settings.songOffset(for: track.identity)))
+                }
             }
+            Stepper(value: Binding(get: { settings.syncOffset }, set: { settings.syncOffset = $0 }), in: Settings.offsetRange, step: Settings.offsetStep) {
+                LabeledContent("Every song", value: Self.describeOffset(settings.syncOffset))
+            }
+            Toggle("Match headphone delay", isOn: $settings.matchOutputDelay)
             Button("Reload lyrics") { coordinator.reloadLyrics(bypassCache: true) }.disabled(session.track == nil)
+        } header: {
+            Text("Timing")
+        } footer: {
+            Text(outputDelayNote).font(.footnote).foregroundStyle(.secondary)
         }
         Section("Sources") {
             ForEach(LyricsProviderID.allCases, id: \.self) { source in
