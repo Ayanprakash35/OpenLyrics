@@ -30,10 +30,8 @@ enum CoverCascadeConfig {
     static let linger: TimeInterval = 2.5
 
     static let sparks = 46
-    /// One turn of the light round the screen's edge, in seconds.
-    static let edgeTurn: TimeInterval = 5.5
-    /// Where the cover is cropped, 0 its top to 1 its bottom.
-    static let crop: CGFloat = 0.62
+    /// How much of the cover's width, on each side, melts into the blurred page. Sane range: 0.05–0.3.
+    static let sideFade: CGFloat = 0.16
 }
 
 /// The camera's way through the words.
@@ -95,14 +93,7 @@ struct CoverCascadeView: View {
             }
             .frame(width: size.width, height: size.height)
         } content: { size in
-            ZStack {
-                words(in: size)
-                if height != nil {
-                    if let sharp = cover?.sharp { CoverBadge(image: sharp, size: size, time: time) }
-                    EdgeLight(size: size, time: time, strength: 0.8 + 0.2 * beat.pulse)
-                }
-            }
-            .frame(width: size.width, height: size.height)
+            words(in: size)
         }
     }
 
@@ -256,74 +247,57 @@ enum CoverCascadeIcons {
 
 // MARK: - The page
 
-/// The cover filling the page: its blurred colors all over, and the cover itself in focus only
-/// inside a few large soft patches that wander slowly, with faint strands of light drifting by.
+/// The whole cover standing in the middle of the page, as tall as it is, nothing cut off. Its sides
+/// melt into a blurred reflection of itself that carries its colors out to the edges. One soft
+/// patch wanders over the lower half, and faint strands of light drift by.
 private struct CoverBackdrop: View {
     var cover: PosterCover
     var size: CGSize
     var time: TimeInterval
 
     var body: some View {
+        // Never smaller than the page is tall; on a page taller than it's wide, it still fills.
+        let edge = size.height
         ZStack {
-            picture(cover.soft)
+            Image(decorative: cover.soft, scale: 1)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: max(edge * PosterCover.reach, size.width), height: edge)
+                .frame(width: size.width, height: size.height)
+                .clipped()
             if let sharp = cover.sharp {
-                picture(sharp).mask { focus }
+                let width = edge * CGFloat(sharp.width) / CGFloat(max(1, sharp.height))
+                Image(decorative: sharp, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: width, height: edge)
+                    .mask { focus(width: width, height: edge) }
             }
             strands
-            // A veil so white words read, heavier on a pale cover and toward the edges.
-            Color.black.opacity(0.06 + 0.36 * Motion.clamp((cover.brightness - 0.22) / 0.6))
-            RadialGradient(colors: [.clear, .black.opacity(0.42)], center: .center, startRadius: size.width * 0.28, endRadius: size.width * 0.66)
-        }
-    }
-
-    /// The cover as wide as the page, or as tall if the page is taller than it.
-    private func picture(_ image: CGImage) -> some View {
-        let ratio = CGFloat(image.height) / CGFloat(max(1, image.width))
-        let scale = max(1, size.height / (size.width * ratio)) * 1.02
-        let drawn = CGSize(width: size.width * scale, height: size.width * ratio * scale)
-        return Image(decorative: image, scale: 1)
-            .resizable()
-            .interpolation(.high)
-            .frame(width: drawn.width, height: drawn.height)
-            .offset(y: (drawn.height - size.height) * (0.5 - CoverCascadeConfig.crop))
-            .frame(width: size.width, height: size.height)
-            .clipped()
-    }
-
-    private struct Patch: Identifiable {
-        var id: Int
-        var x: Double, y: Double
-        var radius: CGFloat
-        /// How far into focus it is.
-        var clarity: Double
-    }
-
-    private var patches: [Patch] {
-        func wave(_ period: Double, _ phase: Double) -> Double { sin(2 * .pi * time / period + phase) }
-        return [
-            // Mostly near the top, where a face tends to be.
-            Patch(id: 0, x: 0.42 + 0.22 * wave(19, 0.4), y: 0.16 + 0.2 * wave(13, 2.1), radius: 0.33 + 0.08 * CGFloat(wave(11, 0)),
-                  clarity: 0.7 + 0.5 * wave(16, 1)),
-            Patch(id: 1, x: 0.3 + 0.24 * wave(23, 3.4), y: 0.74 + 0.22 * wave(17, 0.9), radius: 0.27 + 0.07 * CGFloat(wave(9, 1)),
-                  clarity: 0.6 + 0.6 * wave(14, 3.2)),
-            Patch(id: 2, x: 0.78 + 0.2 * wave(29, 5), y: 0.6 + 0.3 * wave(21, 4.2), radius: 0.23 + 0.06 * CGFloat(wave(15, 2)),
-                  clarity: 0.5 + 0.6 * wave(12, 5.1)),
-        ]
-    }
-
-    private var focus: some View {
-        ZStack {
-            ForEach(patches) { patch in
-                RadialGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5),
-                                       .init(color: .black.opacity(0.45), location: 0.75), .init(color: .clear, location: 1)],
-                               center: .center, startRadius: 0, endRadius: size.width * 0.5)
-                    .frame(width: size.width, height: size.width)
-                    .scaleEffect(patch.radius * 2)
-                    .opacity(Motion.clamp(patch.clarity))
-                    .position(x: size.width * patch.x, y: size.height * patch.y)
-            }
+            // A veil so white words read, heavier on a pale cover.
+            Color.black.opacity(0.1 + 0.36 * Motion.clamp((cover.brightness - 0.22) / 0.6))
         }
         .frame(width: size.width, height: size.height)
+    }
+
+    /// Where the cover is in focus: all of it but its side edges and the wandering patch.
+    private func focus(width: CGFloat, height: CGFloat) -> some View {
+        func wave(_ period: Double, _ phase: Double) -> Double { sin(2 * .pi * time / period + phase) }
+        let radius = height * CGFloat(0.42 + 0.06 * wave(13, 1))
+        let fade = size.width > width ? CoverCascadeConfig.sideFade : 0
+        return LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: fade * 0.5), .init(color: .black, location: fade),
+            .init(color: .black, location: 1 - fade), .init(color: .black.opacity(0.5), location: 1 - fade * 0.5), .init(color: .clear, location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
+        .overlay {
+            RadialGradient(colors: [.black, .black.opacity(0.6), .clear], center: .center, startRadius: 0, endRadius: radius)
+                .frame(width: radius * 2, height: radius * 2)
+                .opacity(0.55 + 0.25 * wave(17, 2.4))
+                .position(x: width * (0.5 + 0.34 * wave(29, 0.4)), y: height * (0.78 + 0.12 * wave(19, 3.1)))
+                .blendMode(.destinationOut)
+        }
+        .compositingGroup()
+        .frame(width: width, height: height)
     }
 
     /// Thin glowing strands that bend and drift, bright in the middle and gone at the ends.
@@ -342,8 +316,10 @@ private struct CoverBackdrop: View {
                 path.move(to: from)
                 path.addCurve(to: to, control1: point(-span * 0.1, 0.22 + 0.1 * wave(10, 1.7)), control2: point(span * 0.1, -0.22 + 0.1 * wave(8, 2.6)))
                 let strength = 0.6 + 0.4 * wave(7, 0.5)
-                // A wide faint glow under a fine bright line.
-                for (line, opacity) in [(0.022, 0.035), (0.012, 0.06), (0.006, 0.1), (0.0022, 0.24)] {
+                // A soft glow under a fine line.
+                for (line, opacity, blur) in [(0.008, 0.2, 0.006), (0.0018, 0.22, 0.0008)] {
+                    var context = context
+                    context.addFilter(.blur(radius: size.width * blur))
                     let light = Color(hex: 0xFFF4E2, opacity: opacity * strength)
                     let fade = Gradient(colors: [light.opacity(0), light, light, light.opacity(0)])
                     context.stroke(path, with: .linearGradient(fade, startPoint: from, endPoint: to),
@@ -353,66 +329,5 @@ private struct CoverBackdrop: View {
         }
         .frame(width: size.width, height: size.height)
         .allowsHitTesting(false)
-    }
-}
-
-/// The cover itself, tiny, floating low on the right.
-private struct CoverBadge: View {
-    var image: CGImage
-    var size: CGSize
-    var time: TimeInterval
-
-    var body: some View {
-        let edge = size.width * 0.034
-        Image(decorative: image, scale: 1)
-            .resizable()
-            .interpolation(.high)
-            .aspectRatio(contentMode: .fill)
-            .frame(width: edge, height: edge)
-            .clipShape(RoundedRectangle(cornerRadius: edge * 0.16, style: .continuous))
-            .shadow(color: .black.opacity(0.4), radius: edge * 0.14, y: edge * 0.05)
-            .rotationEffect(.degrees(3 * sin(time * 0.7)))
-            .position(x: size.width * 0.885, y: size.height * (0.74 + 0.006 * sin(time * 1.1)))
-            .frame(width: size.width, height: size.height)
-    }
-}
-
-/// A band of white light that travels round the edge of the screen.
-private struct EdgeLight: View {
-    var size: CGSize
-    var time: TimeInterval
-    var strength: Double
-
-    var body: some View {
-        let reach = size.width * 0.085
-        ZStack {
-            side(.top, .bottom).frame(height: reach).frame(maxHeight: .infinity, alignment: .top)
-            side(.bottom, .top).frame(height: reach).frame(maxHeight: .infinity, alignment: .bottom)
-            side(.leading, .trailing).frame(width: reach).frame(maxWidth: .infinity, alignment: .leading)
-            side(.trailing, .leading).frame(width: reach).frame(maxWidth: .infinity, alignment: .trailing)
-            Rectangle().strokeBorder(.white.opacity(0.95), lineWidth: max(2, size.width * 0.0035))
-        }
-        .frame(width: size.width, height: size.height)
-        .mask {
-            // A long band with soft ends. Drawn square and turned, then stretched over the screen.
-            let reach = hypot(size.width, size.height)
-            AngularGradient(stops: [
-                .init(color: .clear, location: 0), .init(color: .white, location: 0.16), .init(color: .white, location: 0.42),
-                .init(color: .clear, location: 0.6), .init(color: .clear, location: 1),
-            ], center: .center)
-            .frame(width: reach, height: reach)
-            .rotationEffect(.degrees(-360 * time / CoverCascadeConfig.edgeTurn))
-        }
-        .opacity(strength)
-        .blendMode(.screen)
-        .allowsHitTesting(false)
-    }
-
-    private func side(_ from: UnitPoint, _ to: UnitPoint) -> some View {
-        LinearGradient(stops: [
-            .init(color: Color(hex: 0xFFFFFF, opacity: 1), location: 0), .init(color: Color(hex: 0xF6FAFF, opacity: 0.94), location: 0.07),
-            .init(color: Color(hex: 0xE6EFFF, opacity: 0.56), location: 0.17), .init(color: Color(hex: 0xDCE8FF, opacity: 0.28), location: 0.36),
-            .init(color: Color(hex: 0xDCE8FF, opacity: 0.1), location: 0.62), .init(color: Color(hex: 0xDCE8FF, opacity: 0), location: 1),
-        ], startPoint: from, endPoint: to)
     }
 }

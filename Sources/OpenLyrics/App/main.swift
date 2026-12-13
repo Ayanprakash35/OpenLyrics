@@ -8,6 +8,7 @@ Diagnostics.runSnapshotIfRequested()
 Diagnostics.runFramesIfRequested()
 Diagnostics.runLiveBenchmarkIfRequested()
 Diagnostics.runWindowShotIfRequested()
+Diagnostics.runPosterShotIfRequested()
 Diagnostics.runBenchmarkIfRequested()
 
 let app = NSApplication.shared

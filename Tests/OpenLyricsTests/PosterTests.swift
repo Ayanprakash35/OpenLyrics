@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -107,7 +108,8 @@ struct PosterTests {
     @Test func coversAreReadyToFillAScreen() throws {
         let demo = try #require(PosterCover.demo)
         #expect(demo.sharp != nil)
-        #expect(demo.soft.width <= PosterCoverConfig.softPixels)
+        #expect(demo.soft.height <= PosterCoverConfig.softPixels)
+        #expect(abs(CGFloat(demo.soft.width) / CGFloat(demo.soft.height) - PosterCover.reach) < 0.1)
         #expect((0...1).contains(demo.brightness))
         #expect(PosterCover(data: Data("not a picture".utf8)) == nil)
         // Without a cover: its colors, made once.
@@ -121,5 +123,41 @@ struct PosterTests {
         #expect(CoverCascadeIcons.icon(for: "you,") == nil)
         #expect(CoverCascadeIcons.icon(for: "Me") == nil)
         #expect(CoverCascadeIcons.icon(for: "lights") != nil)
+    }
+
+    @Test func aLargerCoverIsTakenOnlyWhenItsTheSamePicture() throws {
+        func cover(_ edge: Int, _ left: CGFloat, _ right: CGFloat) throws -> PosterCover {
+            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try #require(CGContext(data: nil, width: edge, height: edge, bitsPerComponent: 8, bytesPerRow: 0,
+                                                 space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(srgbRed: left, green: 0.2, blue: 0.3, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: edge, height: edge))
+            context.setFillColor(CGColor(srgbRed: right, green: 0.7, blue: 0.1, alpha: 1))
+            context.fill(CGRect(x: edge / 2, y: 0, width: edge / 2, height: edge))
+            let image = try #require(context.makeImage())
+            let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            return try #require(PosterCover(data: png))
+        }
+        let small = try cover(300, 0.9, 0.1)
+        #expect(try cover(1200, 0.9, 0.1).matches(small))
+        #expect(try !cover(1200, 0.1, 0.9).matches(small))
+    }
+
+    @MainActor @Test func theLockScreenClockLeavesOutAMAndPM() throws {
+        let calendar = Calendar.current
+        func at(_ hour: Int, _ minute: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: hour, minute: minute)))
+        }
+        #expect(LockScreenClock.text(try at(13, 5), twentyFourHour: false) == "1:05")
+        #expect(LockScreenClock.text(try at(0, 30), twentyFourHour: false) == "12:30")
+        #expect(LockScreenClock.text(try at(13, 5), twentyFourHour: true) == "13:05")
+    }
+
+    @Test func theGlowTakesTheCoversHuesAtFullBrightness() {
+        let dark = ArtworkPalette(primary: PaletteColor(red: 0.2, green: 0.1, blue: 0.05), secondary: PaletteColor(red: 0, green: 0, blue: 0), balance: 0.4)
+        let light = dark.asLight
+        #expect(light.primary == PaletteColor(red: 1, green: 0.5, blue: 0.25))
+        #expect(light.secondary == .white)
+        #expect(light.balance == 0.4)
     }
 }

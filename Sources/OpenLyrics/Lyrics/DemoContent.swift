@@ -50,6 +50,10 @@ enum DemoContent {
         PaletteColor(red: 0.20, green: 0.80, blue: 0.82),
     ]
 
+    /// The colors of the demo's cover (see `PosterCover.demo`).
+    static let palette = ArtworkPalette(primary: PaletteColor(red: 1, green: 0.62, blue: 0.3),
+                                        secondary: PaletteColor(red: 0.85, green: 0.25, blue: 0.45), balance: 0.5)
+
     /// Lyrics written to show off the iMessage style: a question, a place, a repeated line that
     /// becomes your side and a reply, a whisper, a secret and a birthday.
     static let chatLyrics: Lyrics = timed([

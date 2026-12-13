@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 — 2026-12-13
+
+- **The whole cover in Cascade.** The album cover now stands as tall as the screen with nothing cut
+  off, sharp, its sides melting into a blurred reflection that carries its colors to the edges.
+  When the player only has a small copy, a larger one of the same picture is looked up.
+- **Open Glow's light round the screen** in place of the white band: the cover's own colors flowing
+  round the edge and the notch, and swelling with the music when **React to the Music** is on. If
+  you use Open Glow, it takes your brightness, thickness, softness and speed from there.
+- **The real lock-screen clock over posters.** The time is drawn with macOS's own glass digits in
+  the typeface and weight you picked for your lock screen, and the date, your picture, your name
+  and the line under it sit at the sizes and places macOS gives them.
+- The small floating cover is gone, and Cascade's strands of light are softer.
+
 ## 0.14.0 — 2026-12-13
 
 - **Cascade stands on the album cover.** The playing song's cover fills the whole screen, its

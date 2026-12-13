@@ -283,7 +283,7 @@ struct GalleryView: View {
                 }
                 // The whole mock screen: posters fill it; the rest keep clear of the clock.
                 GalleryPreview(style: previewStyle, mix: selection == .mix ? settings.mixStyles : nil, mixEvery: settings.mixEvery,
-                               settings: settings, accents: session.artworkAccents, cover: session.cover,
+                               settings: settings, accents: session.artworkAccents, cover: session.cover, palette: session.cover == nil ? nil : session.palette,
                                inset: EdgeInsets(top: 100, leading: 24, bottom: 24, trailing: 24))
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -640,6 +640,7 @@ struct GalleryPreview: View {
     var accents: [PaletteColor]
     /// The playing song's cover; the demo's stands in without one.
     var cover: PosterCover? = nil
+    var palette: ArtworkPalette? = nil
     /// Margin the styles other than posters keep inside the preview.
     var inset = EdgeInsets()
 
@@ -649,6 +650,7 @@ struct GalleryPreview: View {
     }()
 
     @State private var began = Date()
+    @State private var glowLook = PosterGlowLook.fromOpenGlow()
 
     var body: some View {
         // Mix plays the word song; a phone screen alone plays the chat song.
@@ -698,6 +700,11 @@ struct GalleryPreview: View {
                                  posterSize: CGSize(width: area.width * page, height: area.height * page),
                                  posterZoom: zoom / page, cover: cover ?? PosterCover.demo)
                     .frame(width: area.width, height: area.height)
+                if kinetic == .cascade {
+                    PosterGlow(palette: palette ?? DemoContent.palette, look: glowLook, audio: nil,
+                               scale: area.height / max(1, NSScreen.main?.frame.height ?? area.height))
+                        .allowsHitTesting(false)
+                }
                 if settings.posterChrome {
                     PosterLockChrome(style: kinetic, size: area, caption: settings.showTrackName ? "Song Title — Artist" : nil)
                 }

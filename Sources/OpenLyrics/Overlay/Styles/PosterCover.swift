@@ -5,21 +5,26 @@ import ImageIO
 
 /// Tuning for the cover behind the Cascade poster.
 enum PosterCoverConfig {
-    /// Longest edge the cover is decoded at, in pixels: it fills a whole screen.
+    /// Longest edge the cover is decoded at, in pixels: it stands as tall as the screen.
     static let sharpPixels = 1400
     /// Edge of the copy that gets blurred, in pixels. Blurred this far it holds no detail, so it
     /// scales up to a screen without showing it.
     static let softPixels = 200
-    /// Blur of the soft copy, as a fraction of its width. Sane range: 0.04–0.1.
+    /// Blur of the soft copy, as a fraction of its height. Sane range: 0.04–0.1.
     static let blur = 0.06
+    /// Average difference per color channel, 0–255, under which two covers are the same picture.
+    /// Sane range: 4–15.
+    static let sameWithin = 9.0
 }
 
-/// The album cover made ready to fill a screen: sharp, and blurred until only its colors are left.
-/// Both are drawn once per song; the poster only moves what shows of each.
+/// The album cover made ready for a screen: sharp, and as a wide blurred strip that carries its
+/// colors out past its sides. Both are drawn once per song.
 final class PosterCover: @unchecked Sendable, Equatable {
     /// Nil when there's no cover, only its colors.
     let sharp: CGImage?
+    /// The cover with its mirror image on either side, blurred: `reach` times as wide as it's tall.
     let soft: CGImage
+    static let reach: CGFloat = 3
     /// Average brightness, 0…1: pale covers get a darker veil, so white words read.
     let brightness: Double
 
@@ -27,6 +32,24 @@ final class PosterCover: @unchecked Sendable, Equatable {
         self.sharp = sharp
         self.soft = soft
         self.brightness = brightness
+    }
+
+    /// Whether the two are the same picture, at whatever size: their tiny copies barely differ.
+    func matches(_ other: PosterCover) -> Bool {
+        guard let mine = sharp.flatMap(Self.thumbnail), let theirs = other.sharp.flatMap(Self.thumbnail) else { return false }
+        let difference = zip(mine, theirs).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+        return Double(difference) / Double(mine.count) < PosterCoverConfig.sameWithin
+    }
+
+    private static func thumbnail(_ image: CGImage) -> [UInt8]? {
+        let edge = 16
+        var pixels = [UInt8](repeating: 0, count: edge * edge * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: &pixels, width: edge, height: edge, bitsPerComponent: 8, bytesPerRow: edge * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: edge, height: edge))
+        return pixels
     }
 
     static func == (left: PosterCover, right: PosterCover) -> Bool { left === right }
@@ -44,7 +67,7 @@ final class PosterCover: @unchecked Sendable, Equatable {
     }
 
     convenience init?(image: CGImage, keepsSharp: Bool = true) {
-        guard let small = Self.scaled(image, to: PosterCoverConfig.softPixels), let soft = Self.blurred(small) else { return nil }
+        guard let small = Self.scaled(image, to: PosterCoverConfig.softPixels), let soft = Self.blurred(strip: small) else { return nil }
         self.init(sharp: keepsSharp ? image : nil, soft: soft, brightness: Self.brightness(of: small))
     }
 
@@ -133,10 +156,24 @@ final class PosterCover: @unchecked Sendable, Equatable {
         return context.makeImage()
     }
 
-    private static func blurred(_ image: CGImage) -> CGImage? {
-        let input = CIImage(cgImage: image)
+    /// The image between two mirrored copies, so nothing jumps at its edges, all blurred.
+    private static func blurred(strip middle: CGImage) -> CGImage? {
+        let edge = middle.height
+        guard let context = bitmap(Int(reach) * edge, edge) else { return nil }
+        let square = CGRect(x: 0, y: 0, width: edge, height: edge)
+        context.interpolationQuality = .high
+        context.draw(middle, in: square.offsetBy(dx: CGFloat(edge), dy: 0))
+        for x in [CGFloat(edge), 3 * CGFloat(edge)] {
+            context.saveGState()
+            context.translateBy(x: x, y: 0)
+            context.scaleBy(x: -1, y: 1)
+            context.draw(middle, in: square)
+            context.restoreGState()
+        }
+        guard let strip = context.makeImage() else { return nil }
+        let input = CIImage(cgImage: strip)
         let output = input.clampedToExtent()
-            .applyingGaussianBlur(sigma: Double(image.width) * PosterCoverConfig.blur)
+            .applyingGaussianBlur(sigma: Double(edge) * PosterCoverConfig.blur)
             .cropped(to: input.extent)
         return CIContext(options: [.useSoftwareRenderer: false]).createCGImage(output, from: input.extent)
     }

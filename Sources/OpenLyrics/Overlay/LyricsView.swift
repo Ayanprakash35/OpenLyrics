@@ -46,6 +46,7 @@ struct LyricsOverlayView: View {
     }
 
     @State private var pace = FramePace()
+    @State private var glowLook = PosterGlowLook.fromOpenGlow()
 
     /// Sooner by the overall and this song's offsets; later by the time the sound takes to reach you.
     private var offset: TimeInterval {
@@ -127,6 +128,10 @@ struct LyricsOverlayView: View {
                                  posterSize: CGSize(width: proxy.size.width * page, height: proxy.size.height * page),
                                  posterZoom: zoom / page, cover: session.cover)
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                if kinetic == .cascade, session.cover != nil {
+                    PosterGlow(palette: session.palette, look: glowLook, audio: audio?())
+                        .allowsHitTesting(false)
+                }
                 if settings.posterChrome {
                     PosterLockChrome(style: kinetic, size: proxy.size, caption: shownCaption)
                 }

@@ -137,6 +137,58 @@ enum Diagnostics {
         exit(0)
     }
 
+    /// Runs `--poster-shot <file> <style> <song second>` and exits, if asked: plays a poster as the
+    /// lock screen shows it, glow and glass clock included, in a window under everything else and
+    /// off the visible screen, and saves what the window server made of it. `COVER=file` as below;
+    /// `CHROME=0` leaves the clock and your name out.
+    @MainActor
+    static func runPosterShotIfRequested() {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--poster-shot"), arguments.count > flag + 3,
+              let style = KineticStyle(rawValue: arguments[flag + 2]), let second = Double(arguments[flag + 3]),
+              let screen = NSScreen.main else { return }
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let data = ProcessInfo.processInfo.environment["COVER"].flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0)) }
+        let cover = data.flatMap { PosterCover(data: $0) } ?? .demo
+        let palette = data.flatMap { ColorExtractor.extract(fromImageData: $0)?.palette } ?? DemoContent.palette
+        let size = screen.frame.size
+        let script = StyleScript(lyrics: demoLyrics, scenes: .empty)
+        let began = Date()
+        let look = PosterGlowLook.fromOpenGlow()
+        let chrome = ProcessInfo.processInfo.environment["CHROME"] != "0"
+        let view = TimelineView(.animation(minimumInterval: 1 / 60)) { context in
+            ZStack {
+                KineticStageView(style: style, lyrics: demoLyrics, script: script, events: [],
+                                 time: second - 3 + context.date.timeIntervalSince(began), icons: true,
+                                 colors: LyricColors.fromArtwork(accents: demoAccents), baseSize: 60, beat: .none, posterSize: size, cover: cover)
+                if style == .cascade { PosterGlow(palette: palette, look: look, audio: nil) }
+                if chrome { PosterLockChrome(style: style, size: size, caption: "Song Title — Artist") }
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+        window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        window.orderFrontRegardless()
+        let cpuBefore = cpuSeconds()
+        RunLoop.main.run(until: began.addingTimeInterval(3))
+        print(String(format: "%.0f%% of a core", (cpuSeconds() - cpuBefore) / 3 * 100))
+        // Its own window, so no screen recording permission is involved.
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+           let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue() {
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arguments[flag + 1]))
+            print(arguments[flag + 1])
+        }
+        exit(0)
+    }
+
+    private static func cpuSeconds() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+    }
+
     /// Runs `--window-shot <file> [style]` and exits, if asked: opens the window far off every
     /// screen, lets the preview play for a moment, and saves a picture of it. Nothing appears.
     @MainActor
@@ -290,7 +342,7 @@ enum Diagnostics {
             let view = ZStack {
                 KineticStageView(style: style, lyrics: demoLyrics, script: script, events: [], time: time, icons: true,
                                  colors: colors, baseSize: base, beat: .none, posterSize: screen, cover: cover)
-                if let screen { PosterLockChrome(style: style, size: screen, caption: nil) }
+                if let screen { PosterLockChrome(style: style, size: screen, caption: nil, forPicture: true) }
             }
                 .frame(width: screen?.width ?? base * 17, height: screen?.height ?? base * (style.height + 0.6))
                 .background(Color(white: 0.16))
