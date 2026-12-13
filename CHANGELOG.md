@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.1 — 2026-12-13
+
+- **Posters fill a second display.** With an extra display picked, such as an iPad over Sidecar,
+  posters now cover its whole screen while your Mac is unlocked too, with the date and clock on top
+  (they stay a card on the main display). **Posters fill a second display** under Screen turns it
+  off.
+- The picked display is remembered when it's disconnected and connected again.
+- The clock over posters is sized for the display it's on.
+
 ## 0.15.0 — 2026-12-13
 
 - **The whole cover in Cascade.** The album cover now stands as tall as the screen with nothing cut

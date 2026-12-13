@@ -218,6 +218,10 @@ final class Settings: ObservableObject {
     }
     /// The display lyrics show on; 0 follows the main display (the one with the menu bar).
     @Published var displayID: UInt32 { didSet { defaults.set(Int(displayID), forKey: Key.displayID) } }
+    /// The chosen display's lasting identity, so it's found again when reconnected under another number.
+    var displayUUID: String? { didSet { defaults.set(displayUUID, forKey: Key.displayUUID) } }
+    /// While unlocked, posters fill the chosen display when it's a second one, such as a Sidecar iPad.
+    @Published var posterFillsDisplay: Bool { didSet { defaults.set(posterFillsDisplay, forKey: Key.posterFillsDisplay) } }
     /// Move with the beat of the Mac's sound output (needs Screen & System Audio Recording access).
     @Published var reactToMusic: Bool { didSet { defaults.set(reactToMusic, forKey: Key.reactToMusic) } }
     @Published var showNextLine: Bool { didSet { defaults.set(showNextLine, forKey: Key.showNextLine) } }
@@ -302,6 +306,8 @@ final class Settings: ObservableObject {
             secondary: defaults.string(forKey: Key.secondaryColor).flatMap(PaletteColor.init(hex:)) ?? standard.secondary
         )
         displayID = UInt32(clamping: defaults.integer(forKey: Key.displayID))
+        displayUUID = defaults.string(forKey: Key.displayUUID)
+        posterFillsDisplay = defaults.object(forKey: Key.posterFillsDisplay) as? Bool ?? true
         reactToMusic = defaults.bool(forKey: Key.reactToMusic)
         showNextLine = defaults.bool(forKey: Key.showNextLine)
         keepAwakeWhenLocked = defaults.bool(forKey: Key.keepAwakeWhenLocked)
@@ -384,6 +390,8 @@ final class Settings: ObservableObject {
         static let highlightColor = "highlightColor"
         static let secondaryColor = "secondaryColor"
         static let displayID = "displayID"
+        static let displayUUID = "displayUUID"
+        static let posterFillsDisplay = "posterFillsDisplay"
         static let reactToMusic = "reactToMusic"
         static let showNextLine = "showNextLine"
         static let keepAwakeWhenLocked = "keepAwakeWhenLocked"

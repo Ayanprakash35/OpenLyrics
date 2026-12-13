@@ -16,6 +16,16 @@ extension PaletteColor {
 
 extension NSScreen {
     /// The display's CoreGraphics ID.
+    /// The display's lasting identity. Its number can change each time it's connected (a Sidecar
+    /// iPad's does); this doesn't.
+    var displayUUID: String? {
+        displayID.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }
+            .flatMap { CFUUIDCreateString(nil, $0) as String? }
+    }
+
+    /// Whether this is an extra display rather than the one with the menu bar.
+    var isSecondDisplay: Bool { self != NSScreen.screens.first }
+
     var displayID: UInt32? {
         deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32
     }

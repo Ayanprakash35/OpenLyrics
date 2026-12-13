@@ -8,18 +8,21 @@ import SwiftUI
 struct PosterLockChrome: View {
     var style: KineticStyle
     var size: CGSize
+    /// Points here for each point on the screen this stands for: less than 1 in a preview.
+    var scale: CGFloat = 1
     /// The track name, under the time, when it's wanted.
     var caption: String?
     /// Plain digits instead of Apple's glass, which can't be drawn into a picture.
     var forPicture = false
+    /// Your picture and name; left out where there's nothing to sign in to.
+    var showsAccount = true
 
     private typealias Layout = LockScreenLayout
 
     var body: some View {
         let ink = Self.ink(for: style)
         let height = size.height
-        // Points on the real screen, for a preview smaller than it.
-        let point = height / max(1, NSScreen.main?.frame.height ?? height)
+        let point = scale
         let dateSize = height * Layout.dateSize, timeSize = height * Layout.timeSize
         let dateBaseline = height * Layout.dateBaseline
         let timeBaseline = dateBaseline + dateSize * Layout.timeBaseline
@@ -30,7 +33,7 @@ struct PosterLockChrome: View {
                 // Holds the whole screen, so every baseline below counts from its top.
                 Color.clear
                 backing(height, width: 0.5, from: 0.02, to: 0.28)
-                backing(height, width: 0.36, from: 0.8, to: 0.975)
+                if showsAccount { backing(height, width: 0.36, from: 0.8, to: 0.975) }
                 line(at: dateBaseline, size: dateSize) {
                     Text(Self.dateFormatter.string(from: context.date)).font(.system(size: dateSize, weight: .medium))
                 }
@@ -41,15 +44,17 @@ struct PosterLockChrome: View {
                         Text(caption).font(.system(size: 13 * point, weight: .medium)).lineLimit(1).opacity(0.8)
                     }
                 }
-                picture
-                    .frame(width: Layout.pictureDiameter * point, height: Layout.pictureDiameter * point)
-                    .clipShape(Circle())
-                    .alignmentGuide(.top) { $0[VerticalAlignment.center] - (nameBaseline - Layout.pictureAboveName * point) }
-                line(at: nameBaseline, size: Layout.nameSize * point) {
-                    Text(Self.name).font(.system(size: Layout.nameSize * point, weight: .semibold))
-                }
-                line(at: hintBaseline, size: Layout.hintSize * point) {
-                    Text(Self.hint).font(.system(size: Layout.hintSize * point, weight: .regular)).opacity(0.85)
+                if showsAccount {
+                    picture
+                        .frame(width: Layout.pictureDiameter * point, height: Layout.pictureDiameter * point)
+                        .clipShape(Circle())
+                        .alignmentGuide(.top) { $0[VerticalAlignment.center] - (nameBaseline - Layout.pictureAboveName * point) }
+                    line(at: nameBaseline, size: Layout.nameSize * point) {
+                        Text(Self.name).font(.system(size: Layout.nameSize * point, weight: .semibold))
+                    }
+                    line(at: hintBaseline, size: Layout.hintSize * point) {
+                        Text(Self.hint).font(.system(size: Layout.hintSize * point, weight: .regular)).opacity(0.85)
+                    }
                 }
             }
             .frame(width: size.width, height: height, alignment: .top)

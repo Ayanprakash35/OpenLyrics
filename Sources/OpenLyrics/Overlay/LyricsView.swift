@@ -29,6 +29,8 @@ struct LyricsOverlayView: View {
     let surface: OverlaySurface
     /// The screen's menu bar and Dock, so the desktop overlay sits clear of them.
     var screenInsets = EdgeInsets()
+    /// The overlay is on an extra display, such as a Sidecar iPad.
+    var onSecondDisplay = false
 
     /// The latest music analysis, when music reactions run; read every frame.
     var audio: (() -> AudioAnalysisState)?
@@ -107,7 +109,7 @@ struct LyricsOverlayView: View {
                     .modifier(SceneLayers(events: scenes(at: time), time: time ?? 0, baseSize: style.fontSize * 1.9, colors: colors))
             }
         default:
-            if surface == .lockScreen, let kinetic = chosen.kinetic, kinetic.category == .posters {
+            if postersFill, let kinetic = chosen.kinetic, kinetic.category == .posters {
                 poster(kinetic, chosen: chosen, time: time)
             } else {
                 kinetic(chosen, time: time)
@@ -115,7 +117,13 @@ struct LyricsOverlayView: View {
         }
     }
 
-    /// A poster on the lock screen: the whole screen, edge to edge, past the margins the other
+    /// Posters cover the whole lock screen, and a second display, which has no windows to keep clear
+    /// of unless you say so. On the main display they stay a card.
+    private var postersFill: Bool {
+        surface == .lockScreen || (onSecondDisplay && settings.posterFillsDisplay)
+    }
+
+    /// A poster filling the screen: the whole screen, edge to edge, past the margins the other
     /// styles keep. Scale and the style's own size zoom in from there.
     private func poster(_ kinetic: KineticStyle, chosen: Settings.Style, time: TimeInterval?) -> some View {
         GeometryReader { proxy in
@@ -133,7 +141,8 @@ struct LyricsOverlayView: View {
                         .allowsHitTesting(false)
                 }
                 if settings.posterChrome {
-                    PosterLockChrome(style: kinetic, size: proxy.size, caption: shownCaption)
+                    PosterLockChrome(style: kinetic, size: proxy.size, caption: settings.showTrackName ? caption : nil,
+                                     showsAccount: surface == .lockScreen)
                 }
             }
         }

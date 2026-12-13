@@ -151,7 +151,9 @@ enum Diagnostics {
         let data = ProcessInfo.processInfo.environment["COVER"].flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0)) }
         let cover = data.flatMap { PosterCover(data: $0) } ?? .demo
         let palette = data.flatMap { ColorExtractor.extract(fromImageData: $0)?.palette } ?? DemoContent.palette
-        let size = screen.frame.size
+        // `SCREEN=1180x820` stands in for another display, such as a Sidecar iPad.
+        let wanted = (ProcessInfo.processInfo.environment["SCREEN"] ?? "").split(separator: "x").compactMap { Double($0) }
+        let size = wanted.count == 2 ? CGSize(width: wanted[0], height: wanted[1]) : screen.frame.size
         let script = StyleScript(lyrics: demoLyrics, scenes: .empty)
         let began = Date()
         let look = PosterGlowLook.fromOpenGlow()
@@ -162,7 +164,7 @@ enum Diagnostics {
                                  time: second - 3 + context.date.timeIntervalSince(began), icons: true,
                                  colors: LyricColors.fromArtwork(accents: demoAccents), baseSize: 60, beat: .none, posterSize: size, cover: cover)
                 if style == .cascade { PosterGlow(palette: palette, look: look, audio: nil) }
-                if chrome { PosterLockChrome(style: style, size: size, caption: "Song Title — Artist") }
+                if chrome { PosterLockChrome(style: style, size: size, caption: "Song Title — Artist", showsAccount: wanted.count != 2) }
             }
         }
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),

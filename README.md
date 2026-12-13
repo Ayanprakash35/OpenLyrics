@@ -101,7 +101,8 @@ Screens keep Apple's own colors and typeface, whatever you set under Look.
 ### Posters — words on a whole page
 
 Bigger than the rest: on the lock screen each fills the whole screen, edge to edge, with its own
-background, type and colors. (On the desktop, where they'd cover your windows, they stay a card.)
+background, type and colors. They fill a second display too, such as an iPad over Sidecar, while
+you work on the first. (On the main display, where they'd cover your windows, they stay a card.)
 The lock screen's date and time (in your own clock style), and your picture and name, are drawn
 back on top just where macOS has them, in ink that suits each poster (**Clock and name over posters** under Screen turns that off).
 

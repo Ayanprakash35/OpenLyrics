@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import OpenLyrics
 
@@ -159,5 +160,39 @@ struct PosterTests {
         #expect(light.primary == PaletteColor(red: 1, green: 0.5, blue: 0.25))
         #expect(light.secondary == .white)
         #expect(light.balance == 0.4)
+    }
+
+    /// Draws the real overlay at an iPad's size and says whether the poster reaches each corner.
+    @MainActor
+    private func reachesCorners(_ surface: OverlaySurface, secondDisplay: Bool, fills: Bool = true) throws -> Bool {
+        let name = "PosterTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = Settings(defaults: defaults)
+        settings.style = .marker
+        settings.posterFillsDisplay = fills
+        let session = LyricsSession()
+        session.begin(Diagnostics.demoTrack)
+        session.setLookup(.found(lyrics))
+        session.clock = PlaybackClock(sample: .init(state: .playing, trackID: Diagnostics.demoTrack.id, position: 6, duration: 60),
+                                      at: ProcessInfo.processInfo.systemUptime)
+        let size = NSSize(width: 1180, height: 820)
+        let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: surface,
+                                                                screenInsets: EdgeInsets(top: 25, leading: 0, bottom: 70, trailing: 0),
+                                                                onSecondDisplay: secondDisplay))
+        hosting.sizingOptions = []
+        hosting.frame = NSRect(origin: .zero, size: size)
+        hosting.layoutSubtreeIfNeeded()
+        let bitmap = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        let right = bitmap.pixelsWide - 4, bottom = bitmap.pixelsHigh - 4
+        return [(3, 3), (right, 3), (3, bottom), (right, bottom)].allSatisfy { (bitmap.colorAt(x: $0.0, y: $0.1)?.alphaComponent ?? 0) > 0.95 }
+    }
+
+    @MainActor @Test func postersFillASecondDisplayButStayACardOnTheMainOne() throws {
+        #expect(try reachesCorners(.desktop, secondDisplay: true))
+        #expect(try reachesCorners(.lockScreen, secondDisplay: false))
+        #expect(try !reachesCorners(.desktop, secondDisplay: false))
+        #expect(try !reachesCorners(.desktop, secondDisplay: true, fills: false))
     }
 }

@@ -27,6 +27,7 @@ final class OverlayWindow {
     private let settings: Settings
     private let audio: () -> AudioAnalysisState
     private var insets: EdgeInsets
+    private var onSecondDisplay: Bool
     private(set) var isVisible = false
 
     init(screen: NSScreen, surface: OverlaySurface, session: LyricsSession, settings: Settings,
@@ -37,9 +38,10 @@ final class OverlayWindow {
         self.audio = audio
         screenFrame = Self.frame(for: screen)
         insets = Self.insets(of: screen)
+        onSecondDisplay = screen.isSecondDisplay
         hosting = NSHostingView(rootView: LyricsOverlayView(
-            session: session, settings: settings, surface: surface, screenInsets: Self.insets(of: screen), audio: audio,
-            isVisible: false
+            session: session, settings: settings, surface: surface, screenInsets: Self.insets(of: screen),
+            onSecondDisplay: screen.isSecondDisplay, audio: audio, isVisible: false
         ))
         hosting.isHidden = true
         // The window is sized to its screen and stays that way: without this, the hosting view
@@ -101,6 +103,7 @@ final class OverlayWindow {
         screenFrame = Self.frame(for: screen)
         window.setFrame(screenFrame, display: true)
         insets = Self.insets(of: screen)
+        onSecondDisplay = screen.isSecondDisplay
         updateRoot()
         // Ordering front again is harmless on the desktop and re-asserts the window after a
         // display change; the lock-screen window keeps its space.
@@ -110,7 +113,8 @@ final class OverlayWindow {
     /// Rebuilds the SwiftUI root with the current insets and visibility.
     private func updateRoot() {
         hosting.rootView = LyricsOverlayView(
-            session: session, settings: settings, surface: surface, screenInsets: insets, audio: audio, isVisible: isVisible
+            session: session, settings: settings, surface: surface, screenInsets: insets, onSecondDisplay: onSecondDisplay, audio: audio,
+            isVisible: isVisible
         )
     }
 
@@ -163,6 +167,8 @@ final class OverlayController {
     private var desktop: OverlayWindow?
     private var lockScreen: OverlayWindow?
     private var screenID: CGDirectDisplayID?
+    /// The display number last acted on, to tell a new pick from a reconnected display.
+    private var pickedID: UInt32?
     private var previewTask: Task<Void, Never>?
     private(set) var isPreviewingLockScreen = false
     private(set) var visibility = Visibility(desktop: false, lockScreen: false)
@@ -216,10 +222,40 @@ final class OverlayController {
         }
     }
 
+    /// The display picked in the settings, if it's connected. It's known by its lasting identity;
+    /// the number is only for the display just picked, and is brought up to date when it changes.
+    private func chosenScreen() -> NSScreen? {
+        guard settings.displayID != 0 else {
+            settings.displayUUID = nil
+            pickedID = 0
+            return nil
+        }
+        let picked = NSScreen.screens.first { $0.displayID == settings.displayID }
+        if pickedID != settings.displayID, let picked {
+            // Just picked, or the first look since launch: a saved identity wins only on launch.
+            if pickedID == nil, let saved = settings.displayUUID, picked.displayUUID != saved {
+                pickedID = settings.displayID
+                return found(saved)
+            }
+            pickedID = settings.displayID
+            settings.displayUUID = picked.displayUUID
+            return picked
+        }
+        if let saved = settings.displayUUID { return found(saved) }
+        return picked
+    }
+
+    private func found(_ uuid: String) -> NSScreen? {
+        guard let screen = NSScreen.screens.first(where: { $0.displayUUID == uuid }), let id = screen.displayID else { return nil }
+        pickedID = id
+        if settings.displayID != id { settings.displayID = id }
+        return screen
+    }
+
     /// Makes or moves the windows when displays are added, removed or rearranged, or the chosen
     /// display changes. A chosen display that isn't connected falls back to the main one.
     func rebuildForScreens() {
-        let chosen = settings.displayID == 0 ? nil : NSScreen.screens.first { $0.displayID == settings.displayID }
+        let chosen = chosenScreen()
         guard let screen = chosen ?? NSScreen.screens.first else {
             desktop?.close()
             lockScreen?.close()

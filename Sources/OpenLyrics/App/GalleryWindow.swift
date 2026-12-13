@@ -485,6 +485,8 @@ struct GalleryView: View {
                     Text(screen.localizedName).tag(screen.displayID ?? 0)
                 }
             }
+            Toggle("Posters fill a second display", isOn: $settings.posterFillsDisplay)
+                .help("On an extra display, such as an iPad over Sidecar, posters cover the whole screen. On the main display they stay a card.")
         }
         Section {
             Button("Preview on the lock screen") { coordinator.previewLockScreen() }
@@ -694,6 +696,7 @@ struct GalleryPreview: View {
             // Posters fill the screen, as they do on the lock screen.
             let zoom = settings.sizeScale * settings.scale(for: style)
             let page = kinetic == .cascade ? 1 : zoom
+            let scale = area.height / max(1, NSScreen.main?.frame.height ?? area.height)
             ZStack {
                 KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,
                                  colors: colors, baseSize: 34, beat: .none,
@@ -701,12 +704,11 @@ struct GalleryPreview: View {
                                  posterZoom: zoom / page, cover: cover ?? PosterCover.demo)
                     .frame(width: area.width, height: area.height)
                 if kinetic == .cascade {
-                    PosterGlow(palette: palette ?? DemoContent.palette, look: glowLook, audio: nil,
-                               scale: area.height / max(1, NSScreen.main?.frame.height ?? area.height))
+                    PosterGlow(palette: palette ?? DemoContent.palette, look: glowLook, audio: nil, scale: scale)
                         .allowsHitTesting(false)
                 }
                 if settings.posterChrome {
-                    PosterLockChrome(style: kinetic, size: area, caption: settings.showTrackName ? "Song Title — Artist" : nil)
+                    PosterLockChrome(style: kinetic, size: area, scale: scale, caption: settings.showTrackName ? "Song Title — Artist" : nil)
                 }
             }
         } else {
