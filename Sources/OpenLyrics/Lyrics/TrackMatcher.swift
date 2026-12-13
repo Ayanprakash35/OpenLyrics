@@ -10,6 +10,8 @@ struct TrackQuery: Hashable, Sendable {
 
     /// The title without edition qualifiers, for searching and matching.
     var searchTitle: String { TrackMatcher.cleanTitle(title) }
+    /// The title says it's the version without vocals, whose lyrics would be the sung version's.
+    var isInstrumental: Bool { TrackMatcher.saysInstrumental(title) }
     /// The first credited artist, for searching.
     var searchArtist: String { TrackMatcher.primaryArtist(artist) }
 }
@@ -53,6 +55,16 @@ enum TrackMatcher {
         pattern: #"\s+(feat\.?|ft\.?|featuring)\s+.*$"#,
         options: [.caseInsensitive]
     )
+
+    /// "Song (Instrumental)", "Song [Instrumental Version]", "Song - Instrumental".
+    private static let instrumental = try! NSRegularExpression(
+        pattern: #"[\(\[][^\)\]]*\binstrumental\b[^\)\]]*[\)\]]|\s[-–—]\s+([^-–—]*\s)?instrumental(\s+(version|mix|edit))?\s*$"#,
+        options: [.caseInsensitive]
+    )
+
+    static func saysInstrumental(_ title: String) -> Bool {
+        instrumental.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil
+    }
 
     static func cleanTitle(_ title: String) -> String {
         var result = title

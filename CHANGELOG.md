@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0 — 2026-12-13
+
+- **Instrumentals show their album cover.** A track without vocals used to show nothing. Now its cover
+  fills the lock screen or a second display, whole and with no words over it, and the light runs round
+  the edge. Any style does this, and it fades in and out between songs. Over your windows, it takes
+  the place of a poster's card. **Album cover for instrumentals** under Look turns it off.
+- Songs titled "(Instrumental)" no longer show the sung version's lyrics.
+- On a pale cover, the clock and your name turn dark, so they read without a smudge behind them.
+- A poster's card on the main display stays up between songs, as a full-screen one does, and plays
+  moving covers too.
+
 ## 0.16.0 — 2026-12-13
 
 - **Moving album covers in Cascade.** Albums whose cover moves in Apple Music move here too, like the

@@ -109,6 +109,18 @@ struct ProviderReplyTests {
         #expect(NetEaseProvider.lyrics(from: reply, duration: 200)?.kind == .lineSynced)
     }
 
+    @Test(arguments: [
+        ("Harbor Lights (Instrumental)", true), ("Harbor Lights [Instrumental Version]", true), ("Harbor Lights - Instrumental", true),
+        ("Harbor Lights – Piano Instrumental Version", true), ("Harbor Lights", false), ("Instrumental", false), ("The Instrumental Song", false),
+        ("Harbor Lights (Acoustic)", false),
+    ]) func titlesThatSayInstrumental(title: String, expected: Bool) async {
+        let query = TrackQuery(title: title, artist: "The Tides", album: "", duration: 200)
+        #expect(query.isInstrumental == expected)
+        // Answered without asking anyone, so the sung version's words can't turn up.
+        let lookup = await LyricsService(providers: [], cache: nil).lookup(query, using: [])
+        #expect(lookup == (expected ? .found(Lyrics(kind: .instrumental, lines: [], plainText: nil, source: "")) : .notFound))
+    }
+
     @Test func netEaseInstrumentalMarker() throws {
         let json = #"{"lrc":{"lyric":"[00:00.00]纯音乐，请欣赏"},"code":200}"#
         let reply = try JSONDecoder().decode(NetEaseProvider.LyricResponse.self, from: Data(json.utf8))

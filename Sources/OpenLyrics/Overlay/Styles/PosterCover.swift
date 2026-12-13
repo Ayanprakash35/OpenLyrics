@@ -27,11 +27,25 @@ final class PosterCover: @unchecked Sendable, Equatable {
     static let reach: CGFloat = 3
     /// Average brightness, 0…1: pale covers get a darker veil, so white words read.
     let brightness: Double
+    /// The same for the parts the lock screen's clock and your name stand on.
+    let behindClock: Double
+    let behindName: Double
 
-    private init(sharp: CGImage?, soft: CGImage, brightness: Double) {
+    /// The veil laid over the cover while words are on it.
+    var veil: Double { 0.1 + 0.36 * Motion.clamp((brightness - 0.22) / 0.6) }
+
+    private init(sharp: CGImage?, soft: CGImage, small: CGImage) {
         self.sharp = sharp
         self.soft = soft
-        self.brightness = brightness
+        func part(_ x: ClosedRange<Double>, _ y: ClosedRange<Double>) -> Double {
+            let width = Double(small.width), height = Double(small.height)
+            let rect = CGRect(x: x.lowerBound * width, y: y.lowerBound * height,
+                              width: (x.upperBound - x.lowerBound) * width, height: (y.upperBound - y.lowerBound) * height).integral
+            return small.cropping(to: rect).map(Self.brightness(of:)) ?? Self.brightness(of: small)
+        }
+        brightness = Self.brightness(of: small)
+        behindClock = part(0.3...0.7, 0.04...0.24)
+        behindName = part(0.4...0.6, 0.8...0.97)
     }
 
     /// Whether the two are the same picture, at whatever size: their tiny copies barely differ.
@@ -68,7 +82,7 @@ final class PosterCover: @unchecked Sendable, Equatable {
 
     convenience init?(image: CGImage, keepsSharp: Bool = true) {
         guard let small = Self.scaled(image, to: PosterCoverConfig.softPixels), let soft = Self.blurred(strip: small) else { return nil }
-        self.init(sharp: keepsSharp ? image : nil, soft: soft, brightness: Self.brightness(of: small))
+        self.init(sharp: keepsSharp ? image : nil, soft: soft, small: small)
     }
 
     /// For songs without a cover: its colors (or the standard ones) as bands of light on the dark.

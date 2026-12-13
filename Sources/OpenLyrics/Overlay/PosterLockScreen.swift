@@ -16,11 +16,21 @@ struct PosterLockChrome: View {
     var forPicture = false
     /// Your picture and name; left out where there's nothing to sign in to.
     var showsAccount = true
+    /// How bright the page is behind the clock and behind your name, 0…1, for a page that can be
+    /// anything: Cascade's cover. Nil goes by the style.
+    var behindClock: Double? = nil
+    var behindName: Double? = nil
+
+    /// From this bright, dark text reads better than white. Sane range: 0.5–0.7.
+    private static let pale = 0.58
+
+    /// Whether the text on a part this bright is dark, so a change of cover can fade the two.
+    static func isPale(_ brightness: Double?) -> Bool { (brightness ?? 0) > pale }
 
     private typealias Layout = LockScreenLayout
 
     var body: some View {
-        let ink = Self.ink(for: style)
+        let ink = ink(on: behindClock), nameInk = self.ink(on: behindName)
         let height = size.height
         let point = scale
         let dateSize = height * Layout.dateSize, timeSize = height * Layout.timeSize
@@ -35,19 +45,21 @@ struct PosterLockChrome: View {
                 backing(height, width: 0.5, from: 0.02, to: 0.28)
                 if style == .cascade {
                     // Many covers have their title right where the clock goes.
-                    Ellipse().fill(.black.opacity(0.78))
+                    // On a pale one a dark shade would be a smudge.
+                    let shade = ink.light ? Color.black.opacity(0.78 - 0.62 * Motion.clamp(((behindClock ?? 0) - 0.15) / 0.3)) : .white.opacity(0.45)
+                    Ellipse().fill(shade)
                         .frame(width: height * 0.6, height: height * 0.2)
                         .blur(radius: height * 0.035)
                         .alignmentGuide(.top) { _ in -height * 0.065 }
                 }
                 if showsAccount { backing(height, width: 0.36, from: 0.8, to: 0.975) }
-                line(at: dateBaseline, size: dateSize) {
+                line(at: dateBaseline, size: dateSize, ink: ink) {
                     Text(Self.dateFormatter.string(from: context.date)).font(.system(size: dateSize, weight: .medium))
                 }
                 LockScreenTime(date: context.date, baseline: timeBaseline, size: timeSize, style: LockScreenClock.shared.style,
                                plain: ink.light && !forPicture ? nil : ink.color)
                 if let caption {
-                    line(at: timeBaseline + timeSize * 0.24, size: 13 * point) {
+                    line(at: timeBaseline + timeSize * 0.24, size: 13 * point, ink: ink) {
                         Text(caption).font(.system(size: 13 * point, weight: .medium)).lineLimit(1).opacity(0.8)
                             .contentTransition(.opacity)
                             .animation(.easeInOut(duration: 0.6), value: caption)
@@ -58,10 +70,10 @@ struct PosterLockChrome: View {
                         .frame(width: Layout.pictureDiameter * point, height: Layout.pictureDiameter * point)
                         .clipShape(Circle())
                         .alignmentGuide(.top) { $0[VerticalAlignment.center] - (nameBaseline - Layout.pictureAboveName * point) }
-                    line(at: nameBaseline, size: Layout.nameSize * point) {
+                    line(at: nameBaseline, size: Layout.nameSize * point, ink: nameInk) {
                         Text(Self.name).font(.system(size: Layout.nameSize * point, weight: .semibold))
                     }
-                    line(at: hintBaseline, size: Layout.hintSize * point) {
+                    line(at: hintBaseline, size: Layout.hintSize * point, ink: nameInk) {
                         Text(Self.hint).font(.system(size: Layout.hintSize * point, weight: .regular)).opacity(0.85)
                     }
                 }
@@ -73,10 +85,11 @@ struct PosterLockChrome: View {
     }
 
     /// One line of text with its baseline at `y`, under the lock screen's soft shadow.
-    private func line(at y: CGFloat, size: CGFloat, @ViewBuilder text: () -> some View) -> some View {
+    private func line(at y: CGFloat, size: CGFloat, ink: (color: Color, light: Bool), @ViewBuilder text: () -> some View) -> some View {
         text()
             .fixedSize()
-            .shadow(color: Self.ink(for: style).light ? .black.opacity(0.5) : .white.opacity(0.45), radius: size * 0.3)
+            .foregroundStyle(ink.color)
+            .shadow(color: ink.light ? .black.opacity(0.5) : .white.opacity(0.45), radius: size * 0.3)
             .alignmentGuide(.top) { $0[.firstTextBaseline] - y }
     }
 
@@ -119,6 +132,10 @@ struct PosterLockChrome: View {
         case .ticker: Color(hex: 0xE4E7FF)
         default: nil
         }
+    }
+
+    private func ink(on brightness: Double?) -> (color: Color, light: Bool) {
+        Self.isPale(brightness) ? (Color.black.opacity(0.72), false) : Self.ink(for: style)
     }
 
     /// Ink for each poster: light on the dark ones, dark on the pale pages.

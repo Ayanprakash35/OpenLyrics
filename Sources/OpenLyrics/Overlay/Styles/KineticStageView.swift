@@ -234,6 +234,8 @@ struct KineticStageView: View {
     var holdsPage = false
     /// Seconds the page has been moving; nil goes by the song's time.
     var pageTime: TimeInterval? = nil
+    /// Cascade's cover as it is, with nothing drawn on it.
+    var isCoverOnly = false
 
     private var posterWidth: CGFloat { posterSize?.width ?? baseSize * PosterConfig.widthInBase }
 
@@ -319,7 +321,7 @@ struct KineticStageView: View {
         case .notifications:
             NotificationsView(chat: script.chat, time: time, size: baseSize)
         case .cascade:
-            CoverCascadeView(song: script.id, entries: script.entries, starts: script.starts, time: time, cover: cover, film: film, pageTime: pageTime, colors: colors, icons: icons,
+            CoverCascadeView(song: script.id, entries: script.entries, starts: script.starts, time: time, cover: cover, film: film, pageTime: pageTime, isCoverOnly: isCoverOnly, colors: colors, icons: icons,
                              beat: beat, width: posterWidth, height: posterSize?.height, zoom: posterZoom)
         case .cascadeNight:
             CascadeView(entries: script.entries, starts: script.starts, time: time, width: posterWidth, height: posterSize?.height)

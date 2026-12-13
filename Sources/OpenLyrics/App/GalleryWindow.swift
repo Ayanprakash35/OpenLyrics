@@ -464,6 +464,8 @@ struct GalleryView: View {
             }))
             Toggle("Moving album covers", isOn: $settings.motionCovers)
                 .help("Cascade plays the moving cover Apple Music has for some albums. It's still with Save Energy, Low Power Mode or Reduce Motion on.")
+            Toggle("Album cover for instrumentals", isOn: $settings.instrumentalCovers)
+                .help("A track without vocals shows just its cover, filling the lock screen or a second display. Off shows nothing.")
             Toggle("Save energy", isOn: $settings.saveEnergy)
         }
     }
@@ -493,7 +495,7 @@ struct GalleryView: View {
         }
         Section {
             Button("Preview on the lock screen") { coordinator.previewLockScreen() }
-                .disabled(!coordinator.lockScreenAvailable || !session.hasSyncedLyrics)
+                .disabled(!coordinator.lockScreenAvailable || !(session.hasSyncedLyrics || (session.isInstrumental && settings.instrumentalCovers)))
         }
     }
 

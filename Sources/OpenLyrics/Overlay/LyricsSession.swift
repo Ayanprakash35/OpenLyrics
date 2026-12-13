@@ -42,9 +42,12 @@ final class LyricsSession: ObservableObject {
     /// Synced lyrics, a running clock and playback: there is something to follow along with.
     var hasSyncedLyrics: Bool { lyrics?.isSynced == true }
 
-    /// The style last on screen, so the page holds while a new song's lyrics are on their way. Not
+    /// The track has no vocals, so there are no words to show.
+    var isInstrumental: Bool { lyrics?.kind == .instrumental }
+
+    /// The page last on screen, so it holds while a new song's lyrics are on their way. Not
     /// published: the overlay writes it as it draws.
-    var shownStyle: Settings.Style?
+    var shownPage: LyricsPage?
 
     /// Between songs: the new one plays, and its lyrics are being looked up.
     var isChangingSong: Bool { track != nil && lookupState == .searching }

@@ -82,6 +82,8 @@ struct CoverCascadeView: View {
     var film: URL? = nil
     /// Seconds the page has been moving; nil goes by the song's time.
     var pageTime: TimeInterval? = nil
+    /// No words are coming: the cover is left as it is, all of it in focus and nothing over it.
+    var isCoverOnly = false
     var colors: LyricColors
     var icons: Bool
     var beat: Beat
@@ -96,7 +98,7 @@ struct CoverCascadeView: View {
         PosterCard(width: width, height: height) { size in
             ZStack {
                 if let cover {
-                    CoverLayers(cover: cover, film: film, size: size, time: pageTime ?? time)
+                    CoverLayers(cover: cover, film: film, size: size, time: pageTime ?? time, isPlain: isCoverOnly)
                 } else {
                     Color(hex: 0x12141C)
                 }
@@ -280,13 +282,14 @@ private struct CoverLayers: View {
     var film: URL?
     var size: CGSize
     var time: TimeInterval
+    var isPlain: Bool
 
     @State private var layers: [Layer] = []
 
     var body: some View {
         ZStack {
             ForEach(current) { layer in
-                CoverBackdrop(cover: layer.cover, film: layer.film, size: size, time: time).opacity(layer.opacity)
+                CoverBackdrop(cover: layer.cover, film: layer.film, size: size, time: time, isPlain: isPlain).opacity(layer.opacity)
             }
         }
         .onChange(of: Shown(cover: cover, film: film), initial: true) { was, now in change(from: was, to: now) }
@@ -329,6 +332,8 @@ private struct CoverBackdrop: View {
     var film: URL?
     var size: CGSize
     var time: TimeInterval
+    /// Just the cover: no soft patch, strands or veil.
+    var isPlain: Bool
     /// The film playing over the still cover, which needn't be drawn any more.
     @State private var playing: URL?
 
@@ -357,9 +362,13 @@ private struct CoverBackdrop: View {
                     .id(film)
             }
             #endif
-            strands
-            // A veil so white words read, heavier on a pale cover.
-            Color.black.opacity(0.1 + 0.36 * Motion.clamp((cover.brightness - 0.22) / 0.6))
+            Group {
+                strands
+                // A veil so white words read, heavier on a pale cover.
+                Color.black.opacity(cover.veil)
+            }
+            .opacity(isPlain ? 0 : 1)
+            .animation(.easeInOut(duration: CoverCascadeConfig.coverFade), value: isPlain)
         }
         .frame(width: size.width, height: size.height)
     }
@@ -378,6 +387,8 @@ private struct CoverBackdrop: View {
                 .frame(width: radius * 2, height: radius * 2)
                 .opacity(0.55 + 0.25 * wave(17, 2.4))
                 .position(x: width * (0.5 + 0.34 * wave(29, 0.4)), y: height * (0.78 + 0.12 * wave(19, 3.1)))
+                .opacity(isPlain ? 0 : 1)
+                .animation(.easeInOut(duration: CoverCascadeConfig.coverFade), value: isPlain)
                 .blendMode(.destinationOut)
         }
         .compositingGroup()

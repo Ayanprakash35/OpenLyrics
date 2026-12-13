@@ -49,6 +49,7 @@ struct LyricsOverlayView: View {
 
     @State private var pace = FramePace()
     @State private var pageClock = PageClock()
+    @State private var pageTurn = PageTurn()
     @State private var glowLook = PosterGlowLook.fromOpenGlow()
 
     /// Sooner by the overall and this song's offsets; later by the time the sound takes to reach you.
@@ -60,7 +61,7 @@ struct LyricsOverlayView: View {
     private var frames: some View {
         // 60 fps around word changes, 20 otherwise; half that with Save Energy (see FramePace). One
         // still frame while paused. Always the same timeline, so the page lives on between songs.
-        let isRunning = session.isPlaying && (session.hasSyncedLyrics || holdsPage)
+        let isRunning = session.isPlaying && (session.hasSyncedLyrics || holds(page(for: mix(at: nil))))
         return TimelineView(PacedSchedule(pace: pace, isRunning: isRunning)) { _ in
             frame(at: session.hasSyncedLyrics ? session.position(at: ProcessInfo.processInfo.systemUptime, offset: offset) : nil)
         }
@@ -68,10 +69,24 @@ struct LyricsOverlayView: View {
         .padding(padding)
     }
 
-    /// A poster's page stays up without words: while the next song's lyrics are looked up, and while
-    /// the overlay fades out if there are none.
-    private var holdsPage: Bool {
-        !(session.hasSyncedLyrics && session.clock != nil) && session.shownStyle?.kinetic?.category == .posters
+    /// A poster's page stays up without words: while the next song's lyrics are looked up, while the
+    /// overlay fades out if there are none, and for an instrumental.
+    private func holds(_ page: LyricsPage) -> Bool {
+        page.isCoverOnly || (page.isPoster && !(session.hasSyncedLyrics && session.clock != nil))
+    }
+
+    /// The page to show for Mix's pick or the chosen style.
+    private func page(for pick: StyleMix.Pick) -> LyricsPage {
+        if session.isInstrumental, settings.instrumentalCovers, session.cover != nil, showsCovers { return .cover }
+        // Between songs, what was up stays up where the next page isn't known yet.
+        if !session.hasSyncedLyrics, let shown = session.shownPage, shown.isCoverOnly || (settings.mixEnabled && session.isChangingSong) { return shown }
+        return LyricsPage(style: pick.current)
+    }
+
+    /// An instrumental's cover fills a screen of its own. Over your windows it only takes the place
+    /// of a poster's card: the other styles have no page there to put it on.
+    private var showsCovers: Bool {
+        postersFill || (settings.mixEnabled ? settings.mixStyles : [settings.style]).contains { $0.kinetic?.category == .posters }
     }
 
     /// The style on screen now: the chosen one, or Mix's pick and the one it's taking over from.
@@ -79,32 +94,36 @@ struct LyricsOverlayView: View {
         guard settings.mixEnabled, settings.mixStyles.count > 1,
               let pick = StyleMix.pick(settings.mixStyles, every: settings.mixEvery, shuffle: settings.mixShuffle, lyrics: session.lyrics,
                                        verses: session.verses, track: session.track?.identity ?? "", at: time) else {
-            let held = settings.mixEnabled && session.isChangingSong ? session.shownStyle : nil
-            return StyleMix.Pick(current: held ?? settings.style, previous: nil, since: 100)
+            return StyleMix.Pick(current: settings.style, previous: nil, since: 100)
         }
         return pick
     }
 
-    @ViewBuilder
     private func frame(at time: TimeInterval?) -> some View {
         let pick = mix(at: time)
-        let _ = session.shownStyle = pick.current
-        let _ = updatePace(at: time, style: pick.current, changing: pick.previous != nil && pick.since < StyleMix.crossfade)
-        if let previous = pick.previous, pick.since < StyleMix.crossfade {
-            // A change of style: the old one fades as the new one comes up.
-            let over = Motion.smooth(pick.since, duration: StyleMix.crossfade)
-            ZStack {
-                frame(previous, at: time).opacity(1 - over)
-                frame(pick.current, at: time).opacity(over)
+        let page = page(for: pick)
+        let _ = session.shownPage = page
+        let turn = pageTurn.turn(to: page, at: ProcessInfo.processInfo.systemUptime)
+        // Mix times its changes by the song; any other change of page is timed from when it came.
+        let mixes = pick.previous != nil && page == LyricsPage(style: pick.current)
+        let previous = mixes ? pick.previous.map { LyricsPage(style: $0) } : turn.from
+        let since = mixes ? pick.since : turn.since
+        let isChanging = previous != nil && since < StyleMix.crossfade
+        let over = isChanging ? Motion.smooth(since, duration: StyleMix.crossfade) : 1
+        let _ = updatePace(at: time, style: page.style, changing: isChanging)
+        // A change of style: the old one fades as the new one comes up. A full page stays whole
+        // under another, or the desktop would show through both.
+        return ZStack {
+            if isChanging, let previous {
+                frame(previous, at: time).opacity(postersFill && previous.isPoster && page.isPoster ? 1 : 1 - over)
             }
-        } else {
-            frame(pick.current, at: time)
+            frame(page, at: time).opacity(over)
         }
     }
 
     @ViewBuilder
-    private func frame(_ chosen: Settings.Style, at time: TimeInterval?) -> some View {
-        switch chosen {
+    private func frame(_ page: LyricsPage, at time: TimeInterval?) -> some View {
+        switch page.style {
         case .lines:
             VStack(spacing: style.fontSize * 0.4) {
                 if let caption = shownCaption { TrackCaption(text: caption, size: style.fontSize) }
@@ -113,10 +132,10 @@ struct LyricsOverlayView: View {
                     .modifier(SceneLayers(events: scenes(at: time), time: time ?? 0, baseSize: style.fontSize * 1.9, colors: colors))
             }
         default:
-            if postersFill, let kinetic = chosen.kinetic, kinetic.category == .posters {
-                poster(kinetic, chosen: chosen, time: time)
+            if postersFill, page.isPoster, let kinetic = page.style.kinetic {
+                poster(kinetic, page: page, time: time)
             } else {
-                kinetic(chosen, time: time)
+                kinetic(page, time: time)
             }
         }
     }
@@ -129,17 +148,18 @@ struct LyricsOverlayView: View {
 
     /// A poster filling the screen: the whole screen, edge to edge, past the margins the other
     /// styles keep. Scale and the style's own size zoom in from there.
-    private func poster(_ kinetic: KineticStyle, chosen: Settings.Style, time: TimeInterval?) -> some View {
+    private func poster(_ kinetic: KineticStyle, page shown: LyricsPage, time: TimeInterval?) -> some View {
         GeometryReader { proxy in
-            let zoom = settings.sizeScale * settings.scale(for: chosen)
+            let zoom = settings.sizeScale * settings.scale(for: shown.style)
             // Cascade's cover always fills the screen; only its words take the size.
             let page = kinetic == .cascade ? 1 : zoom
             ZStack {
-                KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: [], time: time,
+                KineticStageView(style: kinetic, lyrics: shown.isCoverOnly ? nil : session.lyrics, script: shown.isCoverOnly ? .empty : session.styleScript,
+                                 events: [], time: time,
                                  icons: settings.showIcons, colors: colors, baseSize: kineticSize(kinetic), beat: beat(at: time),
                                  posterSize: CGSize(width: proxy.size.width * page, height: proxy.size.height * page),
                                  posterZoom: zoom / page, cover: session.cover, film: CoverFilm.allowed(settings) ? session.film : nil,
-                                 holdsPage: holdsPage, pageTime: pageClock.advance(to: ProcessInfo.processInfo.systemUptime, isRunning: session.isPlaying))
+                                 holdsPage: holds(shown), pageTime: pageTime, isCoverOnly: shown.isCoverOnly)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 if kinetic == .cascade {
                     PosterGlow(palette: session.palette, look: glowLook, audio: audio?(), tick: ProcessInfo.processInfo.systemUptime)
@@ -148,12 +168,24 @@ struct LyricsOverlayView: View {
                         .allowsHitTesting(false)
                 }
                 if settings.posterChrome {
-                    PosterLockChrome(style: kinetic, size: proxy.size, caption: settings.showTrackName ? caption : nil,
-                                     showsAccount: surface == .lockScreen)
+                    let lit = kinetic != .cascade || shown.isCoverOnly ? 1 : 1 - (session.cover?.veil ?? 0)
+                    let behindClock = kinetic == .cascade ? session.cover.map { $0.behindClock * lit } : nil
+                    let behindName = kinetic == .cascade ? session.cover.map { $0.behindName * lit } : nil
+                    let inks = [PosterLockChrome.isPale(behindClock), PosterLockChrome.isPale(behindName)]
+                    ZStack {
+                        PosterLockChrome(style: kinetic, size: proxy.size, caption: settings.showTrackName ? caption : nil,
+                                         showsAccount: surface == .lockScreen, behindClock: behindClock, behindName: behindName)
+                            .id(inks).transition(.opacity)
+                    }
+                    .animation(.easeInOut(duration: CoverCascadeConfig.coverFade), value: inks)
                 }
             }
         }
         .padding(EdgeInsets(top: -padding.top, leading: -padding.leading, bottom: -padding.bottom, trailing: -padding.trailing))
+    }
+
+    private var pageTime: TimeInterval {
+        pageClock.advance(to: ProcessInfo.processInfo.systemUptime, isRunning: session.isPlaying)
     }
 
     /// The beat to bounce to: from the lyrics' timing when Bounce to the Beat is on, and from the
@@ -178,11 +210,11 @@ struct LyricsOverlayView: View {
     /// Tells the schedule when the next burst of motion is due.
     private func updatePace(at time: TimeInterval?, style chosen: Settings.Style, changing: Bool) {
         pace.setSavingEnergy(settings.saveEnergy)
-        guard let time else { return }
         if changing {
             pace.setFastWindow(from: Date(), until: Date().addingTimeInterval(StyleMix.crossfade))
             return
         }
+        guard let time else { return }
         let starts: [TimeInterval]
         switch chosen {
         case .stack:
@@ -216,13 +248,15 @@ struct LyricsOverlayView: View {
 
     /// The moving styles, under the track name on the lock screen.
     @ViewBuilder
-    private func kinetic(_ chosen: Settings.Style, time: TimeInterval?) -> some View {
-        if let kinetic = chosen.kinetic {
+    private func kinetic(_ page: LyricsPage, time: TimeInterval?) -> some View {
+        if let kinetic = page.style.kinetic {
             let base = kineticSize(kinetic)
             VStack(spacing: base * 0.25) {
                 if let caption = shownCaption { TrackCaption(text: caption, size: base) }
-                KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: scenes(at: time),
-                                 time: time, icons: settings.showIcons, colors: colors, baseSize: base, beat: beat(at: time), cover: session.cover)
+                KineticStageView(style: kinetic, lyrics: page.isCoverOnly ? nil : session.lyrics, script: page.isCoverOnly ? .empty : session.styleScript,
+                                 events: scenes(at: time), time: time, icons: settings.showIcons, colors: colors, baseSize: base, beat: beat(at: time),
+                                 cover: session.cover, film: kinetic == .cascade && CoverFilm.allowed(settings) ? session.film : nil,
+                                 holdsPage: holds(page), pageTime: page.isPoster ? pageTime : nil, isCoverOnly: page.isCoverOnly)
             }
         }
     }

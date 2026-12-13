@@ -194,6 +194,8 @@ enum Diagnostics {
     /// Runs `--song-change <folder> <style>` and exits, if asked: plays the overlay through a change
     /// of song off the visible screen, as slowly as a real one arrives (its lyrics, then its cover),
     /// and saves a picture every tenth of a second. `COVER` and `COVER2` are the two covers.
+    /// `KIND=instrumental` makes the second song one, `KIND=from-instrumental` the first; `DESKTOP=1`
+    /// draws the main display's overlay.
     @MainActor
     static func runSongChangeIfRequested() {
         let arguments = CommandLine.arguments
@@ -215,12 +217,14 @@ enum Diagnostics {
             session.clock = PlaybackClock(sample: .init(state: .playing, trackID: id, position: position, duration: demoDuration),
                                           at: ProcessInfo.processInfo.systemUptime)
         }
+        let kind = ProcessInfo.processInfo.environment["KIND"], onDesktop = ProcessInfo.processInfo.environment["DESKTOP"] != nil
+        let wordless = Lyrics(kind: .instrumental, lines: [], plainText: nil, source: "")
         start("One", at: 5)
-        session.setLookup(.found(demoLyrics))
+        session.setLookup(.found(kind == "from-instrumental" ? wordless : demoLyrics))
         (session.cover, session.palette) = first
         let size = NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-        let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: .lockScreen))
+        let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: onDesktop ? .desktop : .lockScreen))
         hosting.sizingOptions = []
         window.contentView = hosting
         window.setFrame(NSRect(x: -20000, y: -20000, width: size.width, height: size.height), display: true)
@@ -228,7 +232,7 @@ enum Diagnostics {
         RunLoop.main.run(until: Date().addingTimeInterval(2))
         let began = Date()
         var steps: [(TimeInterval, () -> Void)] = [
-            (0.2, { start("Two", at: 0) }), (0.45, { session.setLookup(.found(demoLyrics)) }),
+            (0.2, { start("Two", at: 0) }), (0.45, { session.setLookup(.found(kind == "instrumental" ? wordless : demoLyrics)) }),
             (0.8, { (session.cover, session.palette) = second }),
         ]
         for frame in 0..<26 {

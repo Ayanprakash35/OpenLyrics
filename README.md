@@ -109,7 +109,7 @@ back on top just where macOS has them, in ink that suits each poster (**Clock an
 | Cascade | Cascade Night | Marker |
 | :---: | :---: | :---: |
 | <img src="docs/images/cascade.png" width="260"> | <img src="docs/images/cascade-night.png" width="260"> | <img src="docs/images/marker.png" width="260"> |
-| The song's whole album cover, as tall as the screen, its sides melting into its own blurred colors. If Apple Music has a moving version of the cover, it plays. Words come out of the distance one behind another, and each flies past you in a streak of blur as the next takes its place, with sparks, and [Open Glow](https://github.com/Ayanprakash35/Open-glow)'s light in the cover's colors flowing round the screen's edge. | Lavender white and mint on black: the next few words wait in a little stair above the sung one, which drops out of sight when it's done. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the camera sweeps across to the next phrase, both pages on screen as it passes — a different way each time, sometimes a zoom. |
+| The song's whole album cover, as tall as the screen, its sides melting into its own blurred colors. If Apple Music has a moving version of the cover, it plays. Instrumentals show just their cover, whatever the style. Words come out of the distance one behind another, and each flies past you in a streak of blur as the next takes its place, with sparks, and [Open Glow](https://github.com/Ayanprakash35/Open-glow)'s light in the cover's colors flowing round the screen's edge. | Lavender white and mint on black: the next few words wait in a little stair above the sung one, which drops out of sight when it's done. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the camera sweeps across to the next phrase, both pages on screen as it passes — a different way each time, sometimes a zoom. |
 
 | Ticker | Billboard |
 | :---: | :---: |
@@ -306,8 +306,8 @@ Sources/OpenLyrics/
 ## Privacy
 
 OpenLyrics sends a track's title, artist, album and length to the lyrics sources you have turned
-on, and — only when the player gives no cover art, or only a small copy while Cascade is in use — its title, artist and album to the iTunes
-Search API (`itunes.apple.com`) to find the cover. With **Moving album covers** on and Cascade in use, it also opens the album's public page on `music.apple.com` and downloads its moving cover from Apple, if it has one. The Map style and Maps cards load maps from Apple Maps, sending only the place names (San Francisco landmarks, places a song mentions). Nothing else leaves your Mac. No accounts, analytics or tracking. With React to the Music
+on, and — only when the player gives no cover art, or only a small copy while Cascade or an instrumental's cover is in use — its title, artist and album to the iTunes
+Search API (`itunes.apple.com`) to find the cover. With **Moving album covers** on and Cascade or an instrumental's cover in use, it also opens the album's public page on `music.apple.com` and downloads its moving cover from Apple, if it has one. The Map style and Maps cards load maps from Apple Maps, sending only the place names (San Francisco landmarks, places a song mentions). Nothing else leaves your Mac. No accounts, analytics or tracking. With React to the Music
 on, the Mac's sound is analyzed on the Mac and never recorded or sent; the microphone is never
 used. Lyrics and moving covers are cached in `~/Library/Caches/com.openlyrics.app` (**Clear Lyrics Cache**
 empties it).

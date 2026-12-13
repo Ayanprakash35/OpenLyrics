@@ -221,6 +221,7 @@ final class LyricsCoordinator {
             guard !Task.isCancelled, let self, self.coverIdentity != track.identity else { return }
             self.session.cover = nil
             self.session.film = nil
+            self.refreshOverlay()
         }
         logger.info("New track on \(track.player.displayName, privacy: .public)")
         durationWait = Task { [weak self] in
@@ -262,6 +263,7 @@ final class LyricsCoordinator {
             guard !Task.isCancelled, let self, self.session.track?.identity == track.identity else { return }
             self.session.setLookup(result)
             self.refreshOverlay()
+            self.improveCover()
             self.onChange?()
             if result == .unavailable { self.scheduleRetry(for: track) }
         }
@@ -298,6 +300,7 @@ final class LyricsCoordinator {
                 self.session.cover = nil
                 self.session.film = nil
                 self.coverIdentity = track.identity
+                self.refreshOverlay()
                 return
             }
             let shown = self.session.cover
@@ -317,6 +320,7 @@ final class LyricsCoordinator {
             self.session.palette = result?.palette ?? .fallback
             self.session.accents = result?.accents ?? []
             self.logger.info("Colors from \(data == nil ? "the iTunes catalog" : "the player", privacy: .public): \(result?.accents.count ?? 0, privacy: .public) accents")
+            self.refreshOverlay()
             self.improvedIdentity = nil
             self.improveCover(found: found)
         }
@@ -324,10 +328,11 @@ final class LyricsCoordinator {
 
     /// Makes Cascade's cover better than what the player gave, once a song: players often hand over
     /// 300 to 640 pixels, which looks soft as tall as a screen, and some albums have a moving cover.
-    /// Both come from the store, and only while Cascade is in use.
+    /// Both come from the store, and only while Cascade or an instrumental's cover is in use.
     private func improveCover(found: ArtworkLookup.Found? = nil) {
         let usesCascade = settings.mixEnabled ? settings.mixStyles.contains(.cascade) : settings.style == .cascade
-        guard usesCascade, let track = session.track, coverIdentity == track.identity, let page = session.cover, !track.artist.isEmpty, improvedIdentity != track.identity else { return }
+        let showsCoverOnly = settings.instrumentalCovers && session.isInstrumental
+        guard usesCascade || showsCoverOnly, let track = session.track, coverIdentity == track.identity, let page = session.cover, !track.artist.isEmpty, improvedIdentity != track.identity else { return }
         let isSmall = (page.sharp?.width ?? 0) < CoordinatorConfig.sharpCoverPixels
         guard isSmall || settings.motionCovers else { return }
         improvedIdentity = track.identity
@@ -357,12 +362,19 @@ final class LyricsCoordinator {
     /// Between two songs, a poster that's up stays up: its page carries over to the next one.
     private var holdsPage: Bool {
         let isUp = overlay.visibility.desktop || overlay.visibility.lockScreen
-        return isUp && session.isChangingSong && session.shownStyle?.kinetic?.category == .posters
+        return isUp && session.isChangingSong && session.shownPage?.isPoster == true
+    }
+
+    /// An instrumental shows its cover. A page that's up may show the last song's until this one's
+    /// is ready; otherwise it waits for its own.
+    private var showsCover: Bool {
+        guard settings.instrumentalCovers, session.isInstrumental, session.cover != nil else { return false }
+        return overlay.visibility.desktop || overlay.visibility.lockScreen || coverIdentity == session.track?.identity
     }
 
     private func refreshOverlay() {
         overlay.apply(OverlayController.Conditions(
-            hasLyrics: session.hasSyncedLyrics || holdsPage,
+            hasLyrics: session.hasSyncedLyrics || holdsPage || showsCover,
             isPlaying: session.isPlaying,
             session: screenSession.reasons,
             showOnDesktop: settings.showOnDesktop,

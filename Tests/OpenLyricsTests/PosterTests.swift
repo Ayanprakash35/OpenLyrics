@@ -220,4 +220,48 @@ struct PosterTests {
         #expect(abs(clock.advance(to: 200, isRunning: true) - 0.05) < 1e-9)
         #expect(abs(clock.advance(to: 200.1, isRunning: true) - 0.15) < 1e-9)
     }
+
+    @MainActor @Test func aPageFadesIntoADifferentOneOnly() {
+        let turn = PageTurn()
+        let marker = LyricsPage(style: .marker), cascade = LyricsPage(style: .cascade)
+        // Nothing was up before the first page.
+        #expect(turn.turn(to: marker, at: 10).from == nil)
+        let changed = turn.turn(to: .cover, at: 10.1)
+        #expect(changed.from == marker && changed.since == 0)
+        #expect(abs(turn.turn(to: .cover, at: 10.3).since - 0.2) < 1e-9)
+        // Cascade's words come and go over the same cover.
+        #expect(turn.turn(to: cascade, at: 10.4).from == nil)
+        // Hidden for a while: the old page isn't there to fade from.
+        #expect(turn.turn(to: marker, at: 60).from == nil)
+    }
+
+    /// Whether an instrumental covers the whole surface, with only its cover there to draw.
+    @MainActor private func instrumentalFills(_ style: LyricsPage.Style, _ surface: OverlaySurface, on: Bool = true, cover: Bool = true) throws -> Bool {
+        let name = "openlyrics-instrumental-test"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = Settings(defaults: defaults), session = LyricsSession()
+        settings.style = style
+        settings.instrumentalCovers = on
+        session.begin(Diagnostics.demoTrack)
+        if cover { session.cover = .demo }
+        session.setLookup(.found(Lyrics(kind: .instrumental, lines: [], plainText: nil, source: "")))
+        #expect(session.isInstrumental && !session.hasSyncedLyrics)
+        let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: surface))
+        hosting.frame = NSRect(x: 0, y: 0, width: 800, height: 520)
+        hosting.layoutSubtreeIfNeeded()
+        let bitmap = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        let right = bitmap.pixelsWide - 4, bottom = bitmap.pixelsHigh - 4
+        return [(3, 3), (right, 3), (3, bottom), (right, bottom)].allSatisfy { (bitmap.colorAt(x: $0.0, y: $0.1)?.alphaComponent ?? 0) > 0.95 }
+    }
+
+    @MainActor @Test func anInstrumentalFillsTheLockScreenWithItsCoverInAnyStyle() throws {
+        #expect(try instrumentalFills(.cascade, .lockScreen))
+        #expect(try instrumentalFills(.stack, .lockScreen))
+        #expect(try !instrumentalFills(.stack, .desktop))
+        #expect(try !instrumentalFills(.stack, .lockScreen, on: false))
+        #expect(try !instrumentalFills(.stack, .lockScreen, cover: false))
+    }
 }

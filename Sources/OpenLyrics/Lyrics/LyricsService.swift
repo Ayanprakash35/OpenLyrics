@@ -78,6 +78,8 @@ actor LyricsService {
     }
 
     func lookup(_ query: TrackQuery, using enabled: Set<LyricsProviderID>, bypassCache: Bool = false) async -> LyricsLookup {
+        // Searching would find the sung version and put its words over this one.
+        if query.isInstrumental { return .found(Lyrics(kind: .instrumental, lines: [], plainText: nil, source: "")) }
         let key = LyricsCache.key(for: query)
         if !bypassCache, let cached = cache?.load(key) {
             logger.debug("Lyrics from cache")
