@@ -73,8 +73,8 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
         case .globe: "The whole song wrapped round a ball that turns to the sung word."
         case .wave: "The line rides a slow ripple."
         case .spotlight: "One giant word at a time."
-        case .cascade: "Lime on blue: each word drops away and the next grows down out of a little stair."
-        case .cascadeNight: "The cascade in white and mint on black."
+        case .cascade: "The album cover fills the screen. Words come out of the distance and fly past you."
+        case .cascadeNight: "White and mint on black: each word drops away and the next grows down out of a little stair."
         case .marker: "A page of prose with the line set in bold, swept by a highlighter as it's sung."
         case .ticker: "The sung words in a yellow box, the song racing past in a blur around them."
         case .billboard: "Huge slanted words piling up a phrase at a time, the newest in pink."
@@ -93,7 +93,7 @@ enum KineticStyle: String, CaseIterable, Identifiable, Sendable {
     var icons: Icons {
         switch self {
         case .visual, .fisheyeVisual, .codestyleVisual: .always
-        case .stack, .spotlight: .setting
+        case .stack, .spotlight, .cascade: .setting
         default: .never
         }
     }
@@ -222,6 +222,10 @@ struct KineticStageView: View {
     var beat: Beat
     /// For the posters: the screen to fill. Nil draws them as a card sized from the base size.
     var posterSize: CGSize? = nil
+    /// Scales the words of a poster whose page always fills `posterSize` (Cascade).
+    var posterZoom: CGFloat = 1
+    /// The album cover, for the poster that stands on it.
+    var cover: PosterCover? = nil
 
     private var posterWidth: CGFloat { posterSize?.width ?? baseSize * PosterConfig.widthInBase }
 
@@ -288,9 +292,11 @@ struct KineticStageView: View {
             MapStyleView(chat: script.chat, time: time, size: baseSize)
         case .notifications:
             NotificationsView(chat: script.chat, time: time, size: baseSize)
-        case .cascade, .cascadeNight:
-            CascadeView(entries: script.entries, starts: script.starts, time: time, theme: style == .cascade ? .blue : .night,
-                        width: posterWidth, height: posterSize?.height)
+        case .cascade:
+            CoverCascadeView(entries: script.entries, starts: script.starts, time: time, cover: cover, colors: colors, icons: icons,
+                             beat: beat, width: posterWidth, height: posterSize?.height, zoom: posterZoom)
+        case .cascadeNight:
+            CascadeView(entries: script.entries, starts: script.starts, time: time, width: posterWidth, height: posterSize?.height)
         case .marker:
             MarkerView(script: script.marker, time: time, width: posterWidth, height: posterSize?.height)
         case .ticker:

@@ -278,11 +278,21 @@ enum Diagnostics {
         let script = StyleScript(lyrics: demoLyrics, scenes: .empty)
         let colors = LyricColors.fromArtwork(accents: demoAccents)
         let base = Settings.TextSize.medium.pointSize * style.sizeFactor
+        // `SCREEN=1512x982` draws a poster filling a screen that size, clock and all; `COVER=file`
+        // puts a picture behind Cascade.
+        let environment = ProcessInfo.processInfo.environment
+        let edges = (environment["SCREEN"] ?? "").split(separator: "x").compactMap { Double($0) }
+        let screen = edges.count == 2 ? CGSize(width: edges[0], height: edges[1]) : nil
+        let cover = environment["COVER"].flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0)) }.flatMap { PosterCover(data: $0) }
+            ?? (environment["COVER"] == "none" ? nil : PosterCover.demo)
         var time = from
         while time <= to + 0.0001 {
-            let view = KineticStageView(style: style, lyrics: demoLyrics, script: script, events: [], time: time, icons: true,
-                                        colors: colors, baseSize: base, beat: .none)
-                .frame(width: base * 17, height: base * (style.height + 0.6))
+            let view = ZStack {
+                KineticStageView(style: style, lyrics: demoLyrics, script: script, events: [], time: time, icons: true,
+                                 colors: colors, baseSize: base, beat: .none, posterSize: screen, cover: cover)
+                if let screen { PosterLockChrome(style: style, size: screen, caption: nil) }
+            }
+                .frame(width: screen?.width ?? base * 17, height: screen?.height ?? base * (style.height + 0.6))
                 .background(Color(white: 0.16))
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1
@@ -315,7 +325,8 @@ enum Diagnostics {
             var colors: LyricColors
             var body: some View {
                 KineticStageView(style: style, lyrics: Diagnostics.demoLyrics, script: script, events: [], time: clock.time, icons: true,
-                                 colors: colors, baseSize: Settings.TextSize.large.pointSize * style.sizeFactor, beat: .none)
+                                 colors: colors, baseSize: Settings.TextSize.large.pointSize * style.sizeFactor, beat: .none,
+                                 posterSize: style.category == .posters ? CGSize(width: 1500, height: 900) : nil, cover: .demo)
             }
         }
         for style in KineticStyle.allCases where only == nil || style == only {

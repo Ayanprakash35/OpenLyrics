@@ -8,8 +8,8 @@ enum ArtworkLookupConfig {
     /// Largest cover accepted, in bytes.
     static let maximumBytes = 6_000_000
     /// Edge length, in pixels, requested from the store's image server (it scales on request).
-    /// Extraction shrinks to 64×64 anyway, so bigger only costs bandwidth. Sane range: 100–600.
-    static let imageSize = 300
+    /// The Cascade poster fills the screen with it. Sane range: 600–1500.
+    static let imageSize = 1200
     /// Search results considered when picking the matching album.
     static let resultLimit = 10
 }

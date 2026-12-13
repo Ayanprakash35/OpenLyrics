@@ -119,10 +119,13 @@ struct LyricsOverlayView: View {
     private func poster(_ kinetic: KineticStyle, chosen: Settings.Style, time: TimeInterval?) -> some View {
         GeometryReader { proxy in
             let zoom = settings.sizeScale * settings.scale(for: chosen)
+            // Cascade's cover always fills the screen; only its words take the size.
+            let page = kinetic == .cascade ? 1 : zoom
             ZStack {
                 KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: [], time: time,
                                  icons: settings.showIcons, colors: colors, baseSize: kineticSize(kinetic), beat: beat(at: time),
-                                 posterSize: CGSize(width: proxy.size.width * zoom, height: proxy.size.height * zoom))
+                                 posterSize: CGSize(width: proxy.size.width * page, height: proxy.size.height * page),
+                                 posterZoom: zoom / page, cover: session.cover)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 if settings.posterChrome {
                     PosterLockChrome(style: kinetic, size: proxy.size, caption: shownCaption)
@@ -198,7 +201,7 @@ struct LyricsOverlayView: View {
             VStack(spacing: base * 0.25) {
                 if let caption = shownCaption { TrackCaption(text: caption, size: base) }
                 KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: scenes(at: time),
-                                 time: time, icons: settings.showIcons, colors: colors, baseSize: base, beat: beat(at: time))
+                                 time: time, icons: settings.showIcons, colors: colors, baseSize: base, beat: beat(at: time), cover: session.cover)
             }
         }
     }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.0 — 2026-12-13
+
+- **Cascade stands on the album cover.** The playing song's cover fills the whole screen, its
+  colors soft, with parts of it drifting in and out of focus. Words come out of the distance one
+  behind another, and each flies past you in a streak of blur as the next takes its place. Sparks
+  rush outward as they go, faint strands of light drift by, and a band of light travels round the
+  edge of the screen. Pale covers are dimmed so the words read; a song with no cover gets its
+  colors instead.
+- Telling words in Cascade get a small white picture beside them, when **Icons** is on.
+- Cascade's size now changes only its words: the cover always fills the screen.
+- Covers looked up for streamed songs are fetched at a size fit for a whole screen.
+
 ## 0.13.0 — 2026-12-12
 
 - **Lyrics land with what you hear.** OpenLyrics now waits out your output's delay, read from

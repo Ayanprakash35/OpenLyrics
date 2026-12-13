@@ -1,7 +1,7 @@
 import CoreText
 import SwiftUI
 
-/// Cascade tuning. Sizes are fractions of the card width; offsets of the sung word's size.
+/// Cascade Night tuning. Sizes are fractions of the card width; offsets of the sung word's size.
 enum CascadeConfig {
     /// The sung word's size. Sane range: 0.12–0.19.
     static let wordSize: CGFloat = 0.155
@@ -32,42 +32,18 @@ enum CascadeConfig {
     static let rightmost: [(Double, Double)] = [(0, 0), (1, 1.0), (2, 1.1), (3, 1.08), (4, 1.05), (5, 1.03)]
 }
 
-/// The "Cascade" posters: the sung word big and bright, the next few waiting in a little stair
-/// above it, each smaller and further off. When a word is done it drops out of sight with a
-/// streak of motion blur, and the next grows down into its place, changing color as it comes.
+/// The "Cascade Night" poster: the sung word big and lavender white on black, the next few waiting
+/// in mint in a little stair above it, each smaller and further off. When a word is done it drops
+/// out of sight with a streak of motion blur, and the next grows down into its place, changing
+/// color as it comes.
 struct CascadeView: View {
-    enum Theme {
-        /// Lime on royal blue.
-        case blue
-        /// Lavender white on black, the queue in mint.
-        case night
-
-        var background: (center: UInt32, edge: UInt32) {
-            switch self {
-            case .blue: (0x2C25BE, 0x1F1A92)
-            case .night: (0x07070D, 0x020205)
-            }
-        }
-
-        var sung: PosterRGB {
-            switch self {
-            case .blue: PosterRGB(0xC8F23C)
-            case .night: PosterRGB(0xDCE2FD)
-            }
-        }
-
-        var queued: PosterRGB {
-            switch self {
-            case .blue: PosterRGB(0x45C3F2)
-            case .night: PosterRGB(0xA6E2D6)
-            }
-        }
-    }
+    private static let background: (center: UInt32, edge: UInt32) = (0x07070D, 0x020205)
+    private static let sung = PosterRGB(0xDCE2FD)
+    private static let queued = PosterRGB(0xA6E2D6)
 
     var entries: [LensLayout.Entry]
     var starts: [TimeInterval]
     var time: TimeInterval
-    var theme: Theme
     var width: CGFloat
     /// The screen's height when it fills the screen; nil for a card.
     var height: CGFloat? = nil
@@ -88,7 +64,7 @@ struct CascadeView: View {
 
     var body: some View {
         PosterCard(width: width, height: height) { size in
-            let colors = theme.background
+            let colors = Self.background
             RadialGradient(colors: [Color(hex: colors.center), Color(hex: colors.edge)], center: UnitPoint(x: 0.5, y: 0.45),
                            startRadius: 0, endRadius: size.width * 0.62)
         } content: { size in
@@ -178,7 +154,7 @@ struct CascadeView: View {
             if time >= next {
                 guard fall < 1 else { continue }
                 words.append(Placed(id: index, text: text, size: fontSize, scale: 1, x: left, baseline: baseline,
-                                    color: theme.sung.color, fall: max(fall, 0.001)))
+                                    color: Self.sung.color, fall: max(fall, 0.001)))
                 continue
             }
             let place = Double(index) - step
@@ -192,7 +168,7 @@ struct CascadeView: View {
             let rise = Motion.curve(p, CascadeConfig.rise)
             // A queued word is drawn at its own size scaled down, so a long word that will be set
             // smaller is already smaller in the queue.
-            let color = theme.queued.mixed(with: theme.sung, Motion.clamp(1 - p))
+            let color = Self.queued.mixed(with: Self.sung, Motion.clamp(1 - p))
             // Fade in at the top of the stair.
             let fadeIn = Motion.clamp(Double(CascadeConfig.queued) + 1 - place)
             words.append(Placed(id: index, text: text, size: fontSize, scale: CGFloat(scale), x: left + base * CGFloat(edge),

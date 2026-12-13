@@ -265,11 +265,15 @@ final class LyricsCoordinator {
                 self.session.palette = .fallback
                 self.session.accents = []
                 self.session.artwork = nil
+                self.session.cover = nil
                 return
             }
-            let result = await Task.detached(priority: .utility) { ColorExtractor.extract(fromImageData: cover) }.value
+            let (result, page) = await Task.detached(priority: .utility) {
+                (ColorExtractor.extract(fromImageData: cover), PosterCover(data: cover))
+            }.value
             guard self.session.track?.identity == track.identity else { return }
             self.session.artwork = NSImage(data: cover)
+            self.session.cover = page
             self.session.palette = result?.palette ?? .fallback
             self.session.accents = result?.accents ?? []
             self.logger.info("Colors from \(data == nil ? "the iTunes catalog" : "the player", privacy: .public): \(result?.accents.count ?? 0, privacy: .public) accents")

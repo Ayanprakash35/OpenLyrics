@@ -25,6 +25,8 @@ final class LyricsSession: ObservableObject {
     @Published var accents: [PaletteColor] = []
     /// The cover itself, for the menu.
     @Published var artwork: NSImage?
+    /// The cover made ready to fill the screen, for the Cascade poster.
+    @Published var cover: PosterCover?
     /// What the moving styles need, built once per lyrics.
     private(set) var styleScript = StyleScript.empty
     /// All sung words in order, and which of them begin a line, for the beat bounce.
@@ -40,7 +42,10 @@ final class LyricsSession: ObservableObject {
 
     /// Starts over for a new track (or none).
     func begin(_ track: NowPlayingMonitor.Track?) {
-        if track?.identity != self.track?.identity { artwork = nil }
+        if track?.identity != self.track?.identity {
+            artwork = nil
+            cover = nil
+        }
         self.track = track
         clock = nil
         setLyrics(nil)

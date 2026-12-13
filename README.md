@@ -108,7 +108,7 @@ suits each poster (**Clock and name over posters** under Screen turns that off).
 | Cascade | Cascade Night | Marker |
 | :---: | :---: | :---: |
 | <img src="docs/images/cascade.png" width="260"> | <img src="docs/images/cascade-night.png" width="260"> | <img src="docs/images/marker.png" width="260"> |
-| Lime on royal blue. The sung word is big, the next few wait in a little stair above it; when a word is done it drops out of sight in a streak of motion blur and the next grows down into its place, turning from cyan to lime. | The same cascade in lavender white and mint on black. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the camera sweeps across to the next phrase, both pages on screen as it passes — a different way each time, sometimes a zoom. |
+| The song's album cover fills the screen, soft, with parts drifting into focus. Words come out of the distance one behind another, and each flies past you in a streak of blur as the next takes its place, with sparks and a band of light travelling round the screen's edge. | Lavender white and mint on black: the next few words wait in a little stair above the sung one, which drops out of sight when it's done. | A page of invented prose, zoomed right in, with the line set into it in bold. A highlighter sweeps along it letter by letter as it's sung while the page pans to keep up, then the camera sweeps across to the next phrase, both pages on screen as it passes — a different way each time, sometimes a zoom. |
 
 | Ticker | Billboard |
 | :---: | :---: |
