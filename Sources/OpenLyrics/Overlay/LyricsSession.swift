@@ -27,6 +27,8 @@ final class LyricsSession: ObservableObject {
     @Published var artwork: NSImage?
     /// The cover made ready to fill the screen, for the Cascade poster.
     @Published var cover: PosterCover?
+    /// The album's moving cover, saved on disk, when it has one.
+    @Published var film: URL?
     /// What the moving styles need, built once per lyrics.
     private(set) var styleScript = StyleScript.empty
     /// All sung words in order, and which of them begin a line, for the beat bounce.
@@ -40,11 +42,22 @@ final class LyricsSession: ObservableObject {
     /// Synced lyrics, a running clock and playback: there is something to follow along with.
     var hasSyncedLyrics: Bool { lyrics?.isSynced == true }
 
+    /// The style last on screen, so the page holds while a new song's lyrics are on their way. Not
+    /// published: the overlay writes it as it draws.
+    var shownStyle: Settings.Style?
+
+    /// Between songs: the new one plays, and its lyrics are being looked up.
+    var isChangingSong: Bool { track != nil && lookupState == .searching }
+
     /// Starts over for a new track (or none).
     func begin(_ track: NowPlayingMonitor.Track?) {
         if track?.identity != self.track?.identity {
             artwork = nil
-            cover = nil
+            // The old cover stays until the new one is ready, so one melts into the other.
+            if track == nil {
+                cover = nil
+                film = nil
+            }
         }
         self.track = track
         clock = nil

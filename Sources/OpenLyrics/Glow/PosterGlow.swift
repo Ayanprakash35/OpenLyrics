@@ -43,6 +43,9 @@ struct PosterGlow: NSViewRepresentable {
     var palette: ArtworkPalette
     var look: PosterGlowLook
     var audio: AudioAnalysisState?
+    /// The moment this frame is drawn for. SwiftUI only updates a view given something new, and the
+    /// light moves even when nothing else here has changed.
+    var tick: TimeInterval
     /// The size of the screen this stands for, over the view's own: less than 1 in a preview.
     var scale: CGFloat = 1
 

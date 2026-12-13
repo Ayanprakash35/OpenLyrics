@@ -33,6 +33,13 @@ struct PosterLockChrome: View {
                 // Holds the whole screen, so every baseline below counts from its top.
                 Color.clear
                 backing(height, width: 0.5, from: 0.02, to: 0.28)
+                if style == .cascade {
+                    // Many covers have their title right where the clock goes.
+                    Ellipse().fill(.black.opacity(0.78))
+                        .frame(width: height * 0.6, height: height * 0.2)
+                        .blur(radius: height * 0.035)
+                        .alignmentGuide(.top) { _ in -height * 0.065 }
+                }
                 if showsAccount { backing(height, width: 0.36, from: 0.8, to: 0.975) }
                 line(at: dateBaseline, size: dateSize) {
                     Text(Self.dateFormatter.string(from: context.date)).font(.system(size: dateSize, weight: .medium))
@@ -42,6 +49,8 @@ struct PosterLockChrome: View {
                 if let caption {
                     line(at: timeBaseline + timeSize * 0.24, size: 13 * point) {
                         Text(caption).font(.system(size: 13 * point, weight: .medium)).lineLimit(1).opacity(0.8)
+                            .contentTransition(.opacity)
+                            .animation(.easeInOut(duration: 0.6), value: caption)
                     }
                 }
                 if showsAccount {

@@ -9,6 +9,8 @@ import UIKit
 /// Poster tuning. The poster styles draw a whole page (their own background, type and colors)
 /// on a card; lengths are fractions of the card's width.
 enum PosterConfig {
+    /// Seconds a poster's words take to fade from one song to the next. Sane range: 0.2–0.8.
+    static let wordsFade: TimeInterval = 0.4
     /// Card height over width: a little wider than 16:10.
     static let aspect: CGFloat = 0.62
     /// Base sizes per card width: the card is this many base sizes wide.

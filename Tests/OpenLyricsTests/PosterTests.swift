@@ -195,4 +195,29 @@ struct PosterTests {
         #expect(try !reachesCorners(.desktop, secondDisplay: false))
         #expect(try !reachesCorners(.desktop, secondDisplay: true, fills: false))
     }
+
+    @MainActor @Test func theCoverStaysUntilTheNextSongsIsReady() {
+        let session = LyricsSession()
+        session.begin(Diagnostics.demoTrack)
+        session.cover = .demo
+        session.setLookup(.found(lyrics))
+        #expect(!session.isChangingSong)
+        session.begin(NowPlayingMonitor.Track(player: .music, id: "next", title: "Next", artist: "Someone", album: ""))
+        #expect(session.cover != nil)
+        #expect(session.isChangingSong && !session.hasSyncedLyrics)
+        session.setLookup(.notFound)
+        #expect(!session.isChangingSong)
+        // The player stopped: nothing to carry over to.
+        session.begin(nil)
+        #expect(session.cover == nil)
+    }
+
+    @MainActor @Test func thePageClockRunsOnBetweenSongsAndStopsWithThem() {
+        let clock = PageClock()
+        #expect(clock.advance(to: 100, isRunning: true) == 0)
+        #expect(abs(clock.advance(to: 100.05, isRunning: true) - 0.05) < 1e-9)
+        #expect(abs(clock.advance(to: 160, isRunning: false) - 0.05) < 1e-9)
+        #expect(abs(clock.advance(to: 200, isRunning: true) - 0.05) < 1e-9)
+        #expect(abs(clock.advance(to: 200.1, isRunning: true) - 0.15) < 1e-9)
+    }
 }

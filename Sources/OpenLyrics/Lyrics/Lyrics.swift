@@ -54,6 +54,9 @@ struct Lyrics: Codable, Hashable, Sendable {
     /// The provider's display name, such as "LRCLIB".
     var source: String
 
+    /// No words at all, for drawing a page without any.
+    static let nothing = Lyrics(kind: .lineSynced, lines: [], plainText: nil, source: "")
+
     var isSynced: Bool { kind == .wordSynced || kind == .lineSynced }
 
     /// The index of the line current at `time`: the last line starting at or before it. nil before

@@ -4,6 +4,8 @@ import os
 
 /// Coordinator tuning.
 enum CoordinatorConfig {
+    /// Seconds the last song's cover may stay while the next one's is fetched. Sane range: 3–10.
+    static let coverWait: TimeInterval = 5
     /// A cover narrower than this, in pixels, is looked up larger for the Cascade poster.
     static let sharpCoverPixels = 1000
     /// Seconds to wait for the first position sample, which brings the track's length, before
@@ -32,6 +34,12 @@ final class LyricsCoordinator {
     private var lookupTask: Task<Void, Never>?
     private var durationWait: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
+    private var coverWait: Task<Void, Never>?
+    /// The track the cover on screen belongs to; the last one's stays until the next is ready.
+    private var coverIdentity: String?
+    private var improveTask: Task<Void, Never>?
+    /// The track whose cover has been looked up larger and moving.
+    private var improvedIdentity: String?
     /// The track whose lookup has started, so each track is looked up once.
     private var lookedUpIdentity: String?
     private var cancellables: Set<AnyCancellable> = []
@@ -73,7 +81,14 @@ final class LyricsCoordinator {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.overlay.rebuildForScreens() } }
         }.store(in: &cancellables)
         settings.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refreshOverlay() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                self?.refreshOverlay()
+                // Cascade may just have been picked.
+                self?.improveCover()
+            } }
+        }.store(in: &cancellables)
+        settings.$motionCovers.dropFirst().removeDuplicates().sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.improvedIdentity = nil }
         }.store(in: &cancellables)
 
         if Diagnostics.isDemo {
@@ -158,6 +173,9 @@ final class LyricsCoordinator {
 
     func clearLyricsCache() {
         Task { await service.clearCache() }
+        session.film = nil
+        improvedIdentity = nil
+        MotionCover.clearCache()
     }
 
     func previewLockScreen() {
@@ -195,8 +213,16 @@ final class LyricsCoordinator {
         retryTask?.cancel()
         lookedUpIdentity = nil
         session.begin(track)
-        guard track != nil else { return }
-        if let track { logger.info("New track on \(track.player.displayName, privacy: .public)") }
+        coverWait?.cancel()
+        guard let track else { return }
+        // Some tracks' artwork never comes: don't leave the last song's up.
+        coverWait = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(CoordinatorConfig.coverWait))
+            guard !Task.isCancelled, let self, self.coverIdentity != track.identity else { return }
+            self.session.cover = nil
+            self.session.film = nil
+        }
+        logger.info("New track on \(track.player.displayName, privacy: .public)")
         durationWait = Task { [weak self] in
             try? await Task.sleep(for: .seconds(CoordinatorConfig.durationWait))
             guard !Task.isCancelled else { return }
@@ -258,8 +284,10 @@ final class LyricsCoordinator {
             // Music hands scripts no artwork for streamed Apple Music tracks: find the cover in
             // the iTunes catalog instead.
             var cover = data
+            var found: ArtworkLookup.Found?
             if cover == nil, !track.artist.isEmpty {
-                cover = await ArtworkLookup.artwork(artist: track.artist, album: track.album, title: track.title)
+                found = await ArtworkLookup.find(artist: track.artist, album: track.album, title: track.title)
+                cover = found?.cover
             }
             guard let self, self.session.track?.identity == track.identity else { return }
             guard let cover else {
@@ -268,42 +296,73 @@ final class LyricsCoordinator {
                 self.session.accents = []
                 self.session.artwork = nil
                 self.session.cover = nil
+                self.session.film = nil
+                self.coverIdentity = track.identity
                 return
             }
-            let (result, page) = await Task.detached(priority: .utility) {
-                (ColorExtractor.extract(fromImageData: cover), PosterCover(data: cover))
+            let shown = self.session.cover
+            let (result, page, isSame) = await Task.detached(priority: .utility) { () -> (ColorExtractor.Result?, PosterCover?, Bool) in
+                let page = PosterCover(data: cover)
+                // Another song off the same album: its cover, and the film playing on it, stay.
+                let isSame = page.flatMap { page in shown.map { page.matches($0) } } ?? false
+                return (ColorExtractor.extract(fromImageData: cover), page, isSame)
             }.value
             guard self.session.track?.identity == track.identity else { return }
             self.session.artwork = NSImage(data: cover)
-            self.session.cover = page
+            self.coverIdentity = track.identity
+            if !isSame || self.session.cover == nil {
+                self.session.cover = page
+                self.session.film = nil
+            }
             self.session.palette = result?.palette ?? .fallback
             self.session.accents = result?.accents ?? []
             self.logger.info("Colors from \(data == nil ? "the iTunes catalog" : "the player", privacy: .public): \(result?.accents.count ?? 0, privacy: .public) accents")
-            // Last: it waits on the network, and the colors shouldn't.
-            let usesCascade = self.settings.mixEnabled ? self.settings.mixStyles.contains(.cascade) : self.settings.style == .cascade
-            if data != nil, usesCascade { await self.sharpenCover(for: track, than: page) }
+            self.improvedIdentity = nil
+            self.improveCover(found: found)
         }
     }
 
-    /// Players often hand over a cover of 300 to 640 pixels, which looks soft as tall as a screen:
-    /// swaps in the iTunes catalog's larger one when it's the same picture.
-    private func sharpenCover(for track: NowPlayingMonitor.Track, than page: PosterCover?) async {
-        guard let page, let sharp = page.sharp, sharp.width < CoordinatorConfig.sharpCoverPixels, !track.artist.isEmpty,
-              let data = await ArtworkLookup.artwork(artist: track.artist, album: track.album, title: track.title) else { return }
-        let larger = await Task.detached(priority: .utility) { () -> PosterCover? in
-            guard let found = PosterCover(data: data), (found.sharp?.width ?? 0) > sharp.width, found.matches(page) else { return nil }
-            return found
-        }.value
-        guard let larger, session.track?.identity == track.identity else { return }
-        session.cover = larger
-        logger.info("Using a \(larger.sharp?.width ?? 0, privacy: .public)-pixel cover from the iTunes catalog")
+    /// Makes Cascade's cover better than what the player gave, once a song: players often hand over
+    /// 300 to 640 pixels, which looks soft as tall as a screen, and some albums have a moving cover.
+    /// Both come from the store, and only while Cascade is in use.
+    private func improveCover(found: ArtworkLookup.Found? = nil) {
+        let usesCascade = settings.mixEnabled ? settings.mixStyles.contains(.cascade) : settings.style == .cascade
+        guard usesCascade, let track = session.track, coverIdentity == track.identity, let page = session.cover, !track.artist.isEmpty, improvedIdentity != track.identity else { return }
+        let isSmall = (page.sharp?.width ?? 0) < CoordinatorConfig.sharpCoverPixels
+        guard isSmall || settings.motionCovers else { return }
+        improvedIdentity = track.identity
+        improveTask?.cancel()
+        improveTask = Task { [weak self] in
+            var match = found
+            if match == nil { match = await ArtworkLookup.find(artist: track.artist, album: track.album, title: track.title) }
+            guard let match, !Task.isCancelled else { return }
+            // Only ever the same picture: another edition's cover, moving or not, would be wrong.
+            let (larger, same) = await Task.detached(priority: .utility) { () -> (PosterCover?, Bool) in
+                guard let store = PosterCover(data: match.cover), store.matches(page) else { return (nil, false) }
+                return ((store.sharp?.width ?? 0) > (page.sharp?.width ?? 0) ? store : nil, true)
+            }.value
+            guard let self, same, !Task.isCancelled, self.session.track?.identity == track.identity else { return }
+            if isSmall, let larger {
+                self.session.cover = larger
+                self.logger.info("Using a \(larger.sharp?.width ?? 0, privacy: .public)-pixel cover from the iTunes catalog")
+            }
+            guard self.settings.motionCovers, let address = match.page, let film = await MotionCover.film(for: address),
+                  !Task.isCancelled, self.session.track?.identity == track.identity else { return }
+            self.session.film = film
+        }
     }
 
     // MARK: - Overlay
 
+    /// Between two songs, a poster that's up stays up: its page carries over to the next one.
+    private var holdsPage: Bool {
+        let isUp = overlay.visibility.desktop || overlay.visibility.lockScreen
+        return isUp && session.isChangingSong && session.shownStyle?.kinetic?.category == .posters
+    }
+
     private func refreshOverlay() {
         overlay.apply(OverlayController.Conditions(
-            hasLyrics: session.hasSyncedLyrics,
+            hasLyrics: session.hasSyncedLyrics || holdsPage,
             isPlaying: session.isPlaying,
             session: screenSession.reasons,
             showOnDesktop: settings.showOnDesktop,

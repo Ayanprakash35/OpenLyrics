@@ -31,14 +31,29 @@ enum ArtworkLookup {
     /// artist plus title finds the track reliably and its result carries the album cover — then
     /// by album, which the store matches less reliably.
     static func artwork(artist: String, album: String, title: String) async -> Data? {
+        await find(artist: artist, album: album, title: title)?.cover
+    }
+
+    /// A cover found in the store, and its album's page there.
+    struct Found: Sendable {
+        var cover: Data
+        var page: URL?
+    }
+
+    /// `artwork(artist:album:title:)`, with the album's page.
+    static func find(artist: String, album: String, title: String) async -> Found? {
         let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }
         let country = storeCountry(forRegion: Locale.current.region?.identifier)
-        return await artwork(artist: artist, album: album, title: title, country: country, session: session)
+        return await find(artist: artist, album: album, title: title, country: country, session: session)
     }
 
     /// `artwork(artist:album:title:)` with the store region and session given (internal for tests).
     static func artwork(artist: String, album: String, title: String, country: String?, session: URLSession) async -> Data? {
+        await find(artist: artist, album: album, title: title, country: country, session: session)?.cover
+    }
+
+    private static func find(artist: String, album: String, title: String, country: String?, session: URLSession) async -> Found? {
         guard !artist.isEmpty, !(album.isEmpty && title.isEmpty) else { return nil }
         var country = country
         var searched = 0
@@ -48,7 +63,7 @@ enum ArtworkLookup {
             if let match = bestMatch(in: results, artist: artist, album: album, title: title),
                let coverURL = coverURL(from: match),
                let cover = await cover(from: coverURL, session: session) {
-                return cover
+                return Found(cover: cover, page: match.collectionViewUrl.flatMap { URL(string: $0) })
             }
         }
         logger.notice("No confident artwork match in \(searched, privacy: .public) results")
@@ -125,6 +140,7 @@ enum ArtworkLookup {
         var collectionName: String?
         var trackName: String?
         var artworkUrl100: String?
+        var collectionViewUrl: String?
     }
 
     struct Search: Equatable {

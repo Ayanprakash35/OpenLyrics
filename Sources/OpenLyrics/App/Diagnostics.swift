@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import os
 
 
 /// Command-line helpers for checking OpenLyrics without a player, run from the app bundle:
@@ -150,6 +151,10 @@ enum Diagnostics {
         NSApplication.shared.setActivationPolicy(.prohibited)
         let data = ProcessInfo.processInfo.environment["COVER"].flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0)) }
         let cover = data.flatMap { PosterCover(data: $0) } ?? .demo
+        // `ALBUM=<page at music.apple.com>` plays that album's moving cover.
+        let film = ProcessInfo.processInfo.environment["ALBUM"].flatMap { URL(string: $0) }.flatMap { page in
+            waitFor { await MotionCover.film(for: page) }
+        }
         let palette = data.flatMap { ColorExtractor.extract(fromImageData: $0)?.palette } ?? DemoContent.palette
         // `SCREEN=1180x820` stands in for another display, such as a Sidecar iPad.
         let wanted = (ProcessInfo.processInfo.environment["SCREEN"] ?? "").split(separator: "x").compactMap { Double($0) }
@@ -162,8 +167,8 @@ enum Diagnostics {
             ZStack {
                 KineticStageView(style: style, lyrics: demoLyrics, script: script, events: [],
                                  time: second - 3 + context.date.timeIntervalSince(began), icons: true,
-                                 colors: LyricColors.fromArtwork(accents: demoAccents), baseSize: 60, beat: .none, posterSize: size, cover: cover)
-                if style == .cascade { PosterGlow(palette: palette, look: look, audio: nil) }
+                                 colors: LyricColors.fromArtwork(accents: demoAccents), baseSize: 60, beat: .none, posterSize: size, cover: cover, film: film)
+                if style == .cascade { PosterGlow(palette: palette, look: look, audio: nil, tick: context.date.timeIntervalSinceReferenceDate) }
                 if chrome { PosterLockChrome(style: style, size: size, caption: "Song Title — Artist", showsAccount: wanted.count != 2) }
             }
         }
@@ -173,8 +178,9 @@ enum Diagnostics {
         window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
         window.orderFrontRegardless()
         let cpuBefore = cpuSeconds()
-        RunLoop.main.run(until: began.addingTimeInterval(3))
-        print(String(format: "%.0f%% of a core", (cpuSeconds() - cpuBefore) / 3 * 100))
+        let length = ProcessInfo.processInfo.environment["SECONDS_EACH"].flatMap(Double.init) ?? 3
+        RunLoop.main.run(until: began.addingTimeInterval(length))
+        print(String(format: "%.0f%% of a core", (cpuSeconds() - cpuBefore) / length * 100))
         // Its own window, so no screen recording permission is involved.
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
@@ -183,6 +189,72 @@ enum Diagnostics {
             print(arguments[flag + 1])
         }
         exit(0)
+    }
+
+    /// Runs `--song-change <folder> <style>` and exits, if asked: plays the overlay through a change
+    /// of song off the visible screen, as slowly as a real one arrives (its lyrics, then its cover),
+    /// and saves a picture every tenth of a second. `COVER` and `COVER2` are the two covers.
+    @MainActor
+    static func runSongChangeIfRequested() {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--song-change"), arguments.count > flag + 2,
+              let style = Settings.Style(rawValue: arguments[flag + 2]), let defaults = UserDefaults(suiteName: "openlyrics-song-change") else { return }
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        defaults.removePersistentDomain(forName: "openlyrics-song-change")
+        func cover(_ name: String) -> (PosterCover, ArtworkPalette)? {
+            guard let path = ProcessInfo.processInfo.environment[name], let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+                  let cover = PosterCover(data: data) else { return nil }
+            return (cover, ColorExtractor.extract(fromImageData: data)?.palette ?? .fallback)
+        }
+        guard let first = cover("COVER"), let second = cover("COVER2") else { return }
+        let settings = Settings(defaults: defaults), session = LyricsSession()
+        settings.style = style
+        func start(_ id: String, at position: TimeInterval) {
+            session.begin(NowPlayingMonitor.Track(player: .music, id: id, title: "Song \(id)", artist: "Artist", album: ""))
+            session.isPlaying = true
+            session.clock = PlaybackClock(sample: .init(state: .playing, trackID: id, position: position, duration: demoDuration),
+                                          at: ProcessInfo.processInfo.systemUptime)
+        }
+        start("One", at: 5)
+        session.setLookup(.found(demoLyrics))
+        (session.cover, session.palette) = first
+        let size = NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: .lockScreen))
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.setFrame(NSRect(x: -20000, y: -20000, width: size.width, height: size.height), display: true)
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        let began = Date()
+        var steps: [(TimeInterval, () -> Void)] = [
+            (0.2, { start("Two", at: 0) }), (0.45, { session.setLookup(.found(demoLyrics)) }),
+            (0.8, { (session.cover, session.palette) = second }),
+        ]
+        for frame in 0..<26 {
+            RunLoop.main.run(until: began.addingTimeInterval(Double(frame) * 0.1))
+            while let next = steps.first, Date().timeIntervalSince(began) >= next.0 - 0.01 { next.1(); steps.removeFirst() }
+            capture(window, to: arguments[flag + 1] + String(format: "/%04.1f.png", Double(frame) * 0.1))
+        }
+        exit(0)
+    }
+
+    /// Saves what the window server made of one of this process's own windows.
+    @MainActor
+    private static func capture(_ window: NSWindow, to path: String) {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+              let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue() else { return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.6])?.write(to: URL(fileURLWithPath: path))
+    }
+
+    /// Runs `work` to its end from a command-line tool's main thread.
+    @MainActor
+    private static func waitFor<T: Sendable>(_ work: @escaping @Sendable () async -> T?) -> T? {
+        let box = OSAllocatedUnfairLock<(done: Bool, value: T?)>(initialState: (false, nil))
+        Task.detached { let value = await work(); box.withLock { $0 = (true, value) } }
+        while !box.withLock({ $0.done }) { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        return box.withLock { $0.value }
     }
 
     private static func cpuSeconds() -> Double {

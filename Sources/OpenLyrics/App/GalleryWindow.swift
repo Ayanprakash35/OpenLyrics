@@ -284,6 +284,7 @@ struct GalleryView: View {
                 // The whole mock screen: posters fill it; the rest keep clear of the clock.
                 GalleryPreview(style: previewStyle, mix: selection == .mix ? settings.mixStyles : nil, mixEvery: settings.mixEvery,
                                settings: settings, accents: session.artworkAccents, cover: session.cover, palette: session.cover == nil ? nil : session.palette,
+                               film: session.film,
                                inset: EdgeInsets(top: 100, leading: 24, bottom: 24, trailing: 24))
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -461,6 +462,8 @@ struct GalleryView: View {
             Toggle("React to the music", isOn: Binding(get: { settings.reactToMusic }, set: { on in
                 if on { coordinator.enableMusicReactions() } else { settings.reactToMusic = false }
             }))
+            Toggle("Moving album covers", isOn: $settings.motionCovers)
+                .help("Cascade plays the moving cover Apple Music has for some albums. It's still with Save Energy, Low Power Mode or Reduce Motion on.")
             Toggle("Save energy", isOn: $settings.saveEnergy)
         }
     }
@@ -643,6 +646,7 @@ struct GalleryPreview: View {
     /// The playing song's cover; the demo's stands in without one.
     var cover: PosterCover? = nil
     var palette: ArtworkPalette? = nil
+    var film: URL? = nil
     /// Margin the styles other than posters keep inside the preview.
     var inset = EdgeInsets()
 
@@ -701,10 +705,10 @@ struct GalleryPreview: View {
                 KineticStageView(style: kinetic, lyrics: lyrics, script: script, events: [], time: time, icons: settings.showIcons,
                                  colors: colors, baseSize: 34, beat: .none,
                                  posterSize: CGSize(width: area.width * page, height: area.height * page),
-                                 posterZoom: zoom / page, cover: cover ?? PosterCover.demo)
+                                 posterZoom: zoom / page, cover: cover ?? PosterCover.demo, film: CoverFilm.allowed(settings) ? film : nil)
                     .frame(width: area.width, height: area.height)
                 if kinetic == .cascade {
-                    PosterGlow(palette: palette ?? DemoContent.palette, look: glowLook, audio: nil, scale: scale)
+                    PosterGlow(palette: palette ?? DemoContent.palette, look: glowLook, audio: nil, tick: time, scale: scale)
                         .allowsHitTesting(false)
                 }
                 if settings.posterChrome {

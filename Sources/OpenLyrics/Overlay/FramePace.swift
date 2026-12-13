@@ -72,12 +72,29 @@ final class FramePace: @unchecked Sendable {
     }
 }
 
+/// Seconds a poster's page has been moving: it runs on from one song to the next, where the song's
+/// own time jumps, and stands still with a paused song.
+@MainActor
+final class PageClock {
+    private(set) var time: TimeInterval = 0
+    private var last: TimeInterval?
+
+    func advance(to now: TimeInterval, isRunning: Bool) -> TimeInterval {
+        if let last, isRunning { time += min(max(now - last, 0), 0.2) }
+        last = isRunning ? now : nil
+        return time
+    }
+}
+
 /// A timeline whose frames come at `FramePace`'s current rate.
 struct PacedSchedule: TimelineSchedule {
     let pace: FramePace
+    /// False draws one still frame.
+    var isRunning = true
 
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
         let pace = self.pace
+        guard isRunning else { return AnySequence([startDate]) }
         return AnySequence(sequence(first: startDate) { date in
             date.addingTimeInterval(mode == .lowFrequency ? 1 : pace.interval(after: date))
         })

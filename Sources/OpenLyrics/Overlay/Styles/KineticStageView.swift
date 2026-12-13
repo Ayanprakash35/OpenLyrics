@@ -160,6 +160,8 @@ struct StyleScript: Sendable {
     var billboard = BillboardScript.empty
 
     static let empty = StyleScript()
+    /// Tells one song's words from the next's, so the old ones can fade as the new ones come.
+    let id = UUID()
 
     /// Fewest words a constellation takes; shorter lines join the next. Sane range: 1–8.
     static let chapterWords = 4
@@ -226,6 +228,12 @@ struct KineticStageView: View {
     var posterZoom: CGFloat = 1
     /// The album cover, for the poster that stands on it.
     var cover: PosterCover? = nil
+    /// The cover's moving version, when it has one (Mac only).
+    var film: URL? = nil
+    /// Draws a poster's page without words while there are no lyrics, between two songs.
+    var holdsPage = false
+    /// Seconds the page has been moving; nil goes by the song's time.
+    var pageTime: TimeInterval? = nil
 
     private var posterWidth: CGFloat { posterSize?.width ?? baseSize * PosterConfig.widthInBase }
 
@@ -235,9 +243,21 @@ struct KineticStageView: View {
         // A slow hand-over each way, the stars zooming past as they go.
         let takeover = stars == nil ? 0 : (bridge?.envelope(at: time ?? 0, ramp: 1) ?? 0)
         let handoff = ConstellationLayout.handoff(takeover)
+        let held = holdsPage && style.category == .posters
+        let lyrics = self.lyrics ?? (held ? Lyrics.nothing : nil)
+        let shownTime = time ?? (held ? 0 : nil)
         ZStack {
-            if let time, let lyrics, handoff.words > 0 {
-                words(of: lyrics, at: time).opacity(handoff.words)
+            if let time = shownTime, let lyrics, handoff.words > 0 {
+                if style.category == .posters, style != .cascade, posterSize != nil {
+                    // A filling poster's bare page lies under its words, which fade from song to song.
+                    barePage
+                    ZStack {
+                        if !lyrics.lines.isEmpty { words(of: lyrics, at: time).id(script.id).transition(.opacity) }
+                    }
+                    .animation(.easeInOut(duration: PosterConfig.wordsFade), value: script.id)
+                } else {
+                    words(of: lyrics, at: time).opacity(handoff.words)
+                }
             }
             if let stars, let time, handoff.stars > 0 {
                 constellation(stars, at: time)
@@ -250,6 +270,12 @@ struct KineticStageView: View {
         .frame(height: posterSize?.height ?? baseSize * style.height)
         // iMessage's base size is its text size; its effects are drawn at a word style's scale.
         .modifier(SceneLayers(events: events, time: time ?? 0, baseSize: style == .imessage ? baseSize * 2.8 : baseSize, colors: colors))
+    }
+
+    private var barePage: some View {
+        var bare = self
+        bare.script = .empty
+        return bare.words(of: .nothing, at: 0)
     }
 
     @ViewBuilder
@@ -293,7 +319,7 @@ struct KineticStageView: View {
         case .notifications:
             NotificationsView(chat: script.chat, time: time, size: baseSize)
         case .cascade:
-            CoverCascadeView(entries: script.entries, starts: script.starts, time: time, cover: cover, colors: colors, icons: icons,
+            CoverCascadeView(song: script.id, entries: script.entries, starts: script.starts, time: time, cover: cover, film: film, pageTime: pageTime, colors: colors, icons: icons,
                              beat: beat, width: posterWidth, height: posterSize?.height, zoom: posterZoom)
         case .cascadeNight:
             CascadeView(entries: script.entries, starts: script.starts, time: time, width: posterWidth, height: posterSize?.height)

@@ -30,6 +30,10 @@ enum CoverCascadeConfig {
     static let linger: TimeInterval = 2.5
 
     static let sparks = 46
+    /// Seconds one song's cover takes to melt into the next, and the old words to go. Sane ranges:
+    /// 0.5–2 and 0.2–0.8.
+    static let coverFade: TimeInterval = 1.1
+    static let wordsFade: TimeInterval = 0.35
     /// How much of the cover's width, on each side, melts into the blurred page. Sane range: 0.05–0.3.
     static let sideFade: CGFloat = 0.16
 }
@@ -67,11 +71,17 @@ enum CoverCascadePath {
 /// into focus, and the words come out of the distance one behind another. The sung one is big and
 /// white; when it's done it flies past you in a streak of blur and the next takes its place.
 struct CoverCascadeView: View {
+    /// Which song the words are from.
+    var song: UUID
     var entries: [LensLayout.Entry]
     var starts: [TimeInterval]
     var time: TimeInterval
     /// The cover; nil paints the page in `colors` instead.
     var cover: PosterCover?
+    /// Its moving version, played in its place.
+    var film: URL? = nil
+    /// Seconds the page has been moving; nil goes by the song's time.
+    var pageTime: TimeInterval? = nil
     var colors: LyricColors
     var icons: Bool
     var beat: Beat
@@ -86,14 +96,18 @@ struct CoverCascadeView: View {
         PosterCard(width: width, height: height) { size in
             ZStack {
                 if let cover {
-                    CoverBackdrop(cover: cover, size: size, time: time)
+                    CoverLayers(cover: cover, film: film, size: size, time: pageTime ?? time)
                 } else {
                     Color(hex: 0x12141C)
                 }
             }
             .frame(width: size.width, height: size.height)
         } content: { size in
-            words(in: size)
+            ZStack {
+                // The last song's words fade where they were.
+                if !entries.isEmpty { words(in: size).id(song).transition(.opacity) }
+            }
+            .animation(.easeOut(duration: CoverCascadeConfig.wordsFade), value: song)
         }
     }
 
@@ -247,13 +261,76 @@ enum CoverCascadeIcons {
 
 // MARK: - The page
 
+/// The cover, and for a moment after it changes the last one underneath, so the page is never
+/// empty: the new cover comes up over the old.
+private struct CoverLayers: View {
+    private struct Layer: Identifiable, Equatable {
+        var cover: PosterCover
+        var film: URL?
+        var opacity: Double = 1
+        var id: ObjectIdentifier { ObjectIdentifier(cover) }
+    }
+
+    private struct Shown: Equatable {
+        var cover: PosterCover
+        var film: URL?
+    }
+
+    var cover: PosterCover
+    var film: URL?
+    var size: CGSize
+    var time: TimeInterval
+
+    @State private var layers: [Layer] = []
+
+    var body: some View {
+        ZStack {
+            ForEach(current) { layer in
+                CoverBackdrop(cover: layer.cover, film: layer.film, size: size, time: time).opacity(layer.opacity)
+            }
+        }
+        .onChange(of: Shown(cover: cover, film: film), initial: true) { was, now in change(from: was, to: now) }
+    }
+
+    /// The layers to draw now: a cover that's only just been given starts out unseen.
+    private var current: [Layer] {
+        guard let last = layers.last else { return [Layer(cover: cover, film: film)] }
+        var layers = layers
+        if last.cover === cover {
+            layers[layers.count - 1].film = film
+        } else if !layers.contains(where: { $0.cover === cover }) {
+            layers.append(Layer(cover: cover, film: film, opacity: 0))
+        }
+        return layers
+    }
+
+    private func change(from was: Shown, to now: Shown) {
+        if layers.isEmpty || layers.last?.cover === now.cover {
+            layers = layers.dropLast() + [Layer(cover: now.cover, film: now.film, opacity: layers.last?.opacity ?? 1)]
+            return
+        }
+        // Back to one that's still fading out: start it again on top.
+        layers.removeAll { $0.cover === now.cover }
+        layers = layers.suffix(2) + [Layer(cover: now.cover, film: now.film, opacity: 0)]
+        withAnimation(.easeInOut(duration: CoverCascadeConfig.coverFade)) {
+            layers[layers.count - 1].opacity = 1
+        } completion: {
+            // Unless another has come since.
+            if layers.last?.cover === now.cover { layers = layers.suffix(1) }
+        }
+    }
+}
+
 /// The whole cover standing in the middle of the page, as tall as it is, nothing cut off. Its sides
 /// melt into a blurred reflection of itself that carries its colors out to the edges. One soft
 /// patch wanders over the lower half, and faint strands of light drift by.
 private struct CoverBackdrop: View {
     var cover: PosterCover
+    var film: URL?
     var size: CGSize
     var time: TimeInterval
+    /// The film playing over the still cover, which needn't be drawn any more.
+    @State private var playing: URL?
 
     var body: some View {
         // Never smaller than the page is tall; on a page taller than it's wide, it still fills.
@@ -265,7 +342,7 @@ private struct CoverBackdrop: View {
                 .frame(width: max(edge * PosterCover.reach, size.width), height: edge)
                 .frame(width: size.width, height: size.height)
                 .clipped()
-            if let sharp = cover.sharp {
+            if let sharp = cover.sharp, film == nil || playing != film {
                 let width = edge * CGFloat(sharp.width) / CGFloat(max(1, sharp.height))
                 Image(decorative: sharp, scale: 1)
                     .resizable()
@@ -273,6 +350,13 @@ private struct CoverBackdrop: View {
                     .frame(width: width, height: edge)
                     .mask { focus(width: width, height: edge) }
             }
+            #if os(macOS)
+            if let film {
+                CoverFilm(file: film, time: time, sideFade: size.width > edge ? CoverCascadeConfig.sideFade : 0) { playing = film }
+                    .frame(width: edge, height: edge)
+                    .id(film)
+            }
+            #endif
             strands
             // A veil so white words read, heavier on a pale cover.
             Color.black.opacity(0.1 + 0.36 * Motion.clamp((cover.brightness - 0.22) / 0.6))

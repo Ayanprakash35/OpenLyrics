@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0 — 2026-12-13
+
+- **Moving album covers in Cascade.** Albums whose cover moves in Apple Music move here too, like the
+  spinning globe on *Parachutes*. The still cover shows first and the moving one comes up over it.
+  Each is downloaded once (about 7 MB). It's still with Save Energy, Low Power Mode or Reduce Motion
+  on, and **Moving album covers** under Look turns it off.
+- **Songs melt into each other.** A poster used to disappear and come back when the song changed. Now
+  its page stays up: the old words fade, the old cover melts into the new one, and songs off the same
+  album keep their cover without a blink.
+- **The light round the screen always moves.** It stood still unless React to the Music was on, and
+  kept the last song's colors.
+- A soft shade behind the clock in Cascade, so a title at the top of a cover doesn't fight with it.
+
 ## 0.15.1 — 2026-12-13
 
 - **Posters fill a second display.** With an extra display picked, such as an iPad over Sidecar,

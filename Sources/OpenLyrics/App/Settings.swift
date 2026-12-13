@@ -205,6 +205,8 @@ final class Settings: ObservableObject {
     /// The track's title and artist above the lyrics on the lock screen.
     @Published var showTrackName: Bool { didSet { defaults.set(showTrackName, forKey: Key.showTrackName) } }
     /// The lock screen's clock, date and name drawn back over a poster that fills the screen.
+    /// Cascade plays the album's moving cover when it has one.
+    @Published var motionCovers: Bool { didSet { defaults.set(motionCovers, forKey: Key.motionCovers) } }
     @Published var posterChrome: Bool { didSet { defaults.set(posterChrome, forKey: Key.posterChrome) } }
     /// Colors from the album artwork; off uses `customColors`.
     @Published var autoColors: Bool { didSet { defaults.set(autoColors, forKey: Key.autoColors) } }
@@ -296,6 +298,7 @@ final class Settings: ObservableObject {
         pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
+        motionCovers = defaults.object(forKey: Key.motionCovers) as? Bool ?? true
         posterChrome = defaults.object(forKey: Key.posterChrome) as? Bool ?? true
         autoColors = defaults.bool(forKey: Key.autoColors)
         colorStyle = defaults.string(forKey: Key.colorStyle).flatMap(ColorStyle.init) ?? .perWord
@@ -384,6 +387,7 @@ final class Settings: ObservableObject {
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let posterChrome = "posterChrome"
+        static let motionCovers = "motionCovers"
         static let autoColors = "autoColors"
         static let colorStyle = "colorStyle"
         static let lyricColor = "lyricColor"

@@ -48,6 +48,7 @@ struct LyricsOverlayView: View {
     }
 
     @State private var pace = FramePace()
+    @State private var pageClock = PageClock()
     @State private var glowLook = PosterGlowLook.fromOpenGlow()
 
     /// Sooner by the overall and this song's offsets; later by the time the sound takes to reach you.
@@ -57,19 +58,20 @@ struct LyricsOverlayView: View {
     }
 
     private var frames: some View {
-        Group {
-            if session.isPlaying, session.hasSyncedLyrics {
-                // 60 fps around word changes, 20 otherwise; half that with Save Energy (see FramePace).
-                TimelineView(PacedSchedule(pace: pace)) { _ in
-                    frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: offset))
-                }
-            } else {
-                // Paused: one still frame, no timeline.
-                frame(at: session.position(at: ProcessInfo.processInfo.systemUptime, offset: offset))
-            }
+        // 60 fps around word changes, 20 otherwise; half that with Save Energy (see FramePace). One
+        // still frame while paused. Always the same timeline, so the page lives on between songs.
+        let isRunning = session.isPlaying && (session.hasSyncedLyrics || holdsPage)
+        return TimelineView(PacedSchedule(pace: pace, isRunning: isRunning)) { _ in
+            frame(at: session.hasSyncedLyrics ? session.position(at: ProcessInfo.processInfo.systemUptime, offset: offset) : nil)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         .padding(padding)
+    }
+
+    /// A poster's page stays up without words: while the next song's lyrics are looked up, and while
+    /// the overlay fades out if there are none.
+    private var holdsPage: Bool {
+        !(session.hasSyncedLyrics && session.clock != nil) && session.shownStyle?.kinetic?.category == .posters
     }
 
     /// The style on screen now: the chosen one, or Mix's pick and the one it's taking over from.
@@ -77,7 +79,8 @@ struct LyricsOverlayView: View {
         guard settings.mixEnabled, settings.mixStyles.count > 1,
               let pick = StyleMix.pick(settings.mixStyles, every: settings.mixEvery, shuffle: settings.mixShuffle, lyrics: session.lyrics,
                                        verses: session.verses, track: session.track?.identity ?? "", at: time) else {
-            return StyleMix.Pick(current: settings.style, previous: nil, since: 100)
+            let held = settings.mixEnabled && session.isChangingSong ? session.shownStyle : nil
+            return StyleMix.Pick(current: held ?? settings.style, previous: nil, since: 100)
         }
         return pick
     }
@@ -85,6 +88,7 @@ struct LyricsOverlayView: View {
     @ViewBuilder
     private func frame(at time: TimeInterval?) -> some View {
         let pick = mix(at: time)
+        let _ = session.shownStyle = pick.current
         let _ = updatePace(at: time, style: pick.current, changing: pick.previous != nil && pick.since < StyleMix.crossfade)
         if let previous = pick.previous, pick.since < StyleMix.crossfade {
             // A change of style: the old one fades as the new one comes up.
@@ -134,10 +138,13 @@ struct LyricsOverlayView: View {
                 KineticStageView(style: kinetic, lyrics: session.lyrics, script: session.styleScript, events: [], time: time,
                                  icons: settings.showIcons, colors: colors, baseSize: kineticSize(kinetic), beat: beat(at: time),
                                  posterSize: CGSize(width: proxy.size.width * page, height: proxy.size.height * page),
-                                 posterZoom: zoom / page, cover: session.cover)
+                                 posterZoom: zoom / page, cover: session.cover, film: CoverFilm.allowed(settings) ? session.film : nil,
+                                 holdsPage: holdsPage, pageTime: pageClock.advance(to: ProcessInfo.processInfo.systemUptime, isRunning: session.isPlaying))
                     .frame(width: proxy.size.width, height: proxy.size.height)
-                if kinetic == .cascade, session.cover != nil {
-                    PosterGlow(palette: session.palette, look: glowLook, audio: audio?())
+                if kinetic == .cascade {
+                    PosterGlow(palette: session.palette, look: glowLook, audio: audio?(), tick: ProcessInfo.processInfo.systemUptime)
+                        .opacity(session.cover == nil ? 0 : 1)
+                        .animation(.easeInOut(duration: CoverCascadeConfig.coverFade), value: session.cover == nil)
                         .allowsHitTesting(false)
                 }
                 if settings.posterChrome {
