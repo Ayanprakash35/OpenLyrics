@@ -243,12 +243,71 @@ enum Diagnostics {
         exit(0)
     }
 
+    /// Runs `--power <style>` and exits, if asked: plays the lock screen's real overlay, paced as it
+    /// is there, off the visible screen for `SECONDS_EACH` seconds, and prints the CPU it took.
+    /// `COVER=file`; `KIND=instrumental` plays a song without words.
+    @MainActor
+    static func runPowerIfRequested() {
+        let arguments = CommandLine.arguments, environment = ProcessInfo.processInfo.environment
+        guard let flag = arguments.firstIndex(of: "--power"), arguments.count > flag + 1,
+              let style = Settings.Style(rawValue: arguments[flag + 1]), let defaults = UserDefaults(suiteName: "openlyrics-power") else { return }
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        defaults.removePersistentDomain(forName: "openlyrics-power")
+        let settings = Settings(defaults: defaults), session = LyricsSession()
+        settings.style = style
+        settings.saveEnergy = environment["SAVE"] != nil
+        session.begin(demoTrack)
+        session.isPlaying = true
+        session.setLookup(.found(environment["KIND"] == "instrumental" ? Lyrics(kind: .instrumental, lines: [], plainText: nil, source: "") : demoLyrics))
+        if let data = environment["COVER"].flatMap({ try? Data(contentsOf: URL(fileURLWithPath: $0)) }), let cover = PosterCover(data: data) {
+            session.cover = cover
+            session.palette = ColorExtractor.extract(fromImageData: data)?.palette ?? .fallback
+        } else {
+            session.cover = .demo
+        }
+        func restart() {
+            session.clock = PlaybackClock(sample: .init(state: .playing, trackID: demoTrack.id, position: 0, duration: demoDuration),
+                                          at: ProcessInfo.processInfo.systemUptime)
+        }
+        restart()
+        let again = Timer(timeInterval: demoDuration, repeats: true) { _ in MainActor.assumeIsolated { restart() } }
+        RunLoop.main.add(again, forMode: .common)
+        let size = NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: .lockScreen))
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.setFrame(NSRect(x: -20000, y: -20000, width: size.width, height: size.height), display: true)
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        let length = environment["SECONDS_EACH"].flatMap(Double.init) ?? 10
+        // `COMPOSE=1` has the window server put the window together 30 times a second, as it does for
+        // one in sight, so its share can be compared too.
+        let compose = Timer(timeInterval: 1 / 30, repeats: true) { _ in MainActor.assumeIsolated { capture(window, to: nil) } }
+        if environment["COMPOSE"] != nil { RunLoop.main.add(compose, forMode: .common) }
+        let before = cpuSeconds(), energyBefore = cpuJoules()
+        RunLoop.main.run(until: Date().addingTimeInterval(length))
+        let watts = (cpuJoules() - energyBefore) / length
+        var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+        print(String(format: "%.3f W of CPU, %.0f%% of a core, %.0f MB", watts, (cpuSeconds() - before) / length * 100, Double(info.phys_footprint) / 1_048_576))
+        if let path = environment["SHOT"] { capture(window, to: path) }
+        exit(0)
+    }
+
+    /// What this process's work on the CPU has taken so far, by the chip's own count.
+    private static func cpuJoules() -> Double {
+        var info = rusage_info_v6()
+        _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0) } }
+        return Double(info.ri_energy_nj) / 1e9
+    }
+
     /// Saves what the window server made of one of this process's own windows.
     @MainActor
-    private static func capture(_ window: NSWindow, to path: String) {
+    private static func capture(_ window: NSWindow, to path: String?) {
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
-              let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue() else { return }
+              let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue(), let path else { return }
         try? NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.6])?.write(to: URL(fileURLWithPath: path))
     }
 

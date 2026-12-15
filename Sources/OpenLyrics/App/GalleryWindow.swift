@@ -464,8 +464,8 @@ struct GalleryView: View {
             }))
             Toggle("Moving album covers", isOn: $settings.motionCovers)
                 .help("Cascade plays the moving cover Apple Music has for some albums. It's still with Save Energy, Low Power Mode or Reduce Motion on.")
-            Toggle("Album cover for instrumentals", isOn: $settings.instrumentalCovers)
-                .help("A track without vocals shows just its cover, filling the lock screen or a second display. Off shows nothing.")
+            Toggle("Album cover when there are no lyrics", isOn: $settings.wordlessCovers)
+                .help("An instrumental, or a song whose lyrics can't be found, shows just its cover, filling the lock screen or a second display. Off shows nothing.")
             Toggle("Save energy", isOn: $settings.saveEnergy)
         }
     }
@@ -495,7 +495,7 @@ struct GalleryView: View {
         }
         Section {
             Button("Preview on the lock screen") { coordinator.previewLockScreen() }
-                .disabled(!coordinator.lockScreenAvailable || !(session.hasSyncedLyrics || (session.isInstrumental && settings.instrumentalCovers)))
+                .disabled(!coordinator.lockScreenAvailable || !(session.hasSyncedLyrics || (session.isWordless && settings.wordlessCovers)))
         }
     }
 
@@ -658,6 +658,7 @@ struct GalleryPreview: View {
     }()
 
     @State private var began = Date()
+    @State private var isSeen = true
     @State private var glowLook = PosterGlowLook.fromOpenGlow()
 
     var body: some View {
@@ -668,7 +669,7 @@ struct GalleryPreview: View {
         // GeometryReader takes the space it's offered and never grows with what's inside, so a
         // wide style can't push the window's layout around.
         GeometryReader { proxy in
-            TimelineView(.animation(minimumInterval: 1 / 60)) { context in
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: !isSeen)) { context in
                 let time = context.date.timeIntervalSince(began).truncatingRemainder(dividingBy: length) + 0.5
                 let colors = settings.lyricColors(accents: accents.isEmpty ? DemoContent.accents : accents)
                 mixed(lyrics: lyrics, script: script, time: time, colors: colors, area: proxy.size)
@@ -677,6 +678,11 @@ struct GalleryPreview: View {
         }
         .clipped()
         .onChange(of: style) { began = Date() }
+        // Nothing to play for behind other windows, or with the window closed.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+            guard let window = note.object as? NSWindow, window.delegate is GalleryWindowController else { return }
+            isSeen = window.occlusionState.contains(.visible)
+        }
     }
 
     @ViewBuilder

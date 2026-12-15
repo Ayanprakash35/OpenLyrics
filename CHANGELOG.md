@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.18.0 — 2026-12-15
+
+- **Much easier on the battery.** With React to the music on, OpenLyrics listened to your Mac's sound
+  for as long as a song was loaded, even paused with nothing on screen — and macOS doesn't let a Mac
+  or its display sleep while an app does that. Now it listens only while lyrics are showing, and never
+  holds off sleep. To keep the lock screen lit while music plays, use **Keep the screen awake** under
+  Screen.
+- With nothing on screen it also asks the player where the song is every 30 seconds, not every 1.25.
+- **Cascade takes about half the processor power**, and less of the graphics chip. Each word is drawn
+  once and then moved, rather than set again 60 times a second. It looks the same.
+- The window's live preview stops while other windows cover it.
+- **Songs without lyrics show their album cover too**, as instrumentals do: when none are found, when
+  they have no timing, or when the lyrics services can't be reached. **Album cover when there are no
+  lyrics** under Look turns it off.
+
 ## 0.17.0 — 2026-12-13
 
 - **Instrumentals show their album cover.** A track without vocals used to show nothing. Now its cover

@@ -161,8 +161,19 @@ final class SystemAudioTap: @unchecked Sendable {
             self?.deliver(input)
         }, "Creating the audio callback")
         procID = newProc
+        Self.letTheMacSleep()
         try check(AudioDeviceStart(aggregateID, procID), "Starting the audio tap")
         logger.notice("Listening through a process tap: \(asbd.mSampleRate, privacy: .public) Hz, \(asbd.mChannelsPerFrame, privacy: .public) ch")
+    }
+
+    /// Core Audio holds off sleep, the display's too, for as long as an app has audio running, even
+    /// one that only listens to silence. Whether to stay awake is the player's business and the
+    /// Keep the Screen Awake setting's, not this tap's.
+    static func letTheMacSleep() {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertySleepingIsAllowed,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var allowed: UInt32 = 1
+        AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &allowed)
     }
 
     private func teardown() {

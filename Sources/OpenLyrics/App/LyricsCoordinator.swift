@@ -328,10 +328,10 @@ final class LyricsCoordinator {
 
     /// Makes Cascade's cover better than what the player gave, once a song: players often hand over
     /// 300 to 640 pixels, which looks soft as tall as a screen, and some albums have a moving cover.
-    /// Both come from the store, and only while Cascade or an instrumental's cover is in use.
+    /// Both come from the store, and only while Cascade is in use or a cover stands in for lyrics.
     private func improveCover(found: ArtworkLookup.Found? = nil) {
         let usesCascade = settings.mixEnabled ? settings.mixStyles.contains(.cascade) : settings.style == .cascade
-        let showsCoverOnly = settings.instrumentalCovers && session.isInstrumental
+        let showsCoverOnly = settings.wordlessCovers && session.isWordless
         guard usesCascade || showsCoverOnly, let track = session.track, coverIdentity == track.identity, let page = session.cover, !track.artist.isEmpty, improvedIdentity != track.identity else { return }
         let isSmall = (page.sharp?.width ?? 0) < CoordinatorConfig.sharpCoverPixels
         guard isSmall || settings.motionCovers else { return }
@@ -365,10 +365,10 @@ final class LyricsCoordinator {
         return isUp && session.isChangingSong && session.shownPage?.isPoster == true
     }
 
-    /// An instrumental shows its cover. A page that's up may show the last song's until this one's
+    /// A song without words to show has its cover up instead. A page that's up may show the last song's until this one's
     /// is ready; otherwise it waits for its own.
     private var showsCover: Bool {
-        guard settings.instrumentalCovers, session.isInstrumental, session.cover != nil else { return false }
+        guard settings.wordlessCovers, session.isWordless, session.cover != nil else { return false }
         return overlay.visibility.desktop || overlay.visibility.lockScreen || coverIdentity == session.track?.identity
     }
 
@@ -384,8 +384,9 @@ final class LyricsCoordinator {
         ))
         let onLockScreen = overlay.visibility.lockScreen && screenSession.reasons.contains(.screenLocked)
         screenAwake.setHeld(onLockScreen && settings.keepAwakeWhenLocked)
-        // Listening runs steadily while a song is loaded, not just while lyrics show: every start
-        // and stop of capture makes Apple Music re-check its copy protection, which can stutter it.
-        reactor.setWanted(settings.reactToMusic && session.track != nil)
+        // Nothing on screen: no need to listen, or to know to the second where the song is.
+        let isShowing = overlay.visibility.desktop || overlay.visibility.lockScreen
+        tracker.setPrecise(isShowing)
+        reactor.setWanted(settings.reactToMusic && session.track != nil, isShowing: isShowing)
     }
 }

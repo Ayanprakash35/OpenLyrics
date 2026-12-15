@@ -50,6 +50,10 @@ struct PosterLockChrome: View {
                     Ellipse().fill(shade)
                         .frame(width: height * 0.6, height: height * 0.2)
                         .blur(radius: height * 0.035)
+                        .padding(height * 0.1)
+                        // Blurred once, not for every frame that passes under it.
+                        .drawingGroup()
+                        .padding(-height * 0.1)
                         .alignmentGuide(.top) { _ in -height * 0.065 }
                 }
                 if showsAccount { backing(height, width: 0.36, from: 0.8, to: 0.975) }
@@ -122,6 +126,9 @@ struct PosterLockChrome: View {
             RoundedRectangle(cornerRadius: height * 0.05).fill(page)
                 .frame(width: height * width, height: height * (bottom - top))
                 .blur(radius: height * 0.018)
+                .padding(height * 0.06)
+                .drawingGroup()
+                .padding(-height * 0.06)
                 .alignmentGuide(.top) { _ in -height * top }
         }
     }

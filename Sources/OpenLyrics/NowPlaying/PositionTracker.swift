@@ -8,6 +8,10 @@ enum PositionTrackerConfig {
     static let interval: TimeInterval = 1.25
     /// Seconds a sample may drift so macOS can batch the wakeup. Sane range: 0.05–0.3.
     static let tolerance: TimeInterval = 0.15
+    /// The same while no lyrics are on screen: only the menu's clock uses it then.
+    /// Sane range: 10–60.
+    static let idleInterval: TimeInterval = 30
+    static let idleTolerance: TimeInterval = 10
 }
 
 /// Samples the playing player's position on a short timer and keeps a `PlaybackClock` for the
@@ -19,6 +23,7 @@ final class PositionTracker {
     private let scripts: any NowPlayingQuerying
     private let now: @MainActor () -> TimeInterval
     private var timer: Timer?
+    private var isPrecise = true
     private var inFlight = false
     private var sampleAgain = false
     /// Bumped on every target change, so a sample for an earlier target is dropped.
@@ -55,6 +60,22 @@ final class PositionTracker {
         updateTimer(polling: target != nil && isPlaying)
         if target != nil { sampleNow() }
     }
+
+    /// Samples often while lyrics follow the song, and seldom while nothing's on screen. Turning it
+    /// on samples at once, so the words come up in the right place.
+    func setPrecise(_ precise: Bool) {
+        guard precise != isPrecise else { return }
+        isPrecise = precise
+        guard timer != nil else { return }
+        updateTimer(polling: true)
+        if precise { sampleNow() }
+    }
+
+    /// Often too until the song's length is known, which the lyrics lookup waits for.
+    private var samplesOften: Bool { isPrecise || clock?.duration == nil }
+
+    /// Seconds between samples now; nil while nothing plays.
+    var interval: TimeInterval? { timer?.timeInterval }
 
     func sampleNow() {
         guard let target else { return }
@@ -103,15 +124,18 @@ final class PositionTracker {
             clock = PlaybackClock(sample: sample, at: measured)
             logger.debug("Clock started at \(String(format: "%.1f", sample.position), privacy: .public) s")
         }
+        if timer != nil { updateTimer(polling: true) }
         if let clock { onClockChange?(clock) }
     }
 
     private func updateTimer(polling: Bool) {
-        if polling, timer == nil {
-            let timer = Timer.scheduledTimer(withTimeInterval: PositionTrackerConfig.interval, repeats: true) { [weak self] _ in
+        let interval = samplesOften ? PositionTrackerConfig.interval : PositionTrackerConfig.idleInterval
+        if polling, timer?.timeInterval != interval {
+            self.timer?.invalidate()
+            let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.sampleNow() }
             }
-            timer.tolerance = PositionTrackerConfig.tolerance
+            timer.tolerance = samplesOften ? PositionTrackerConfig.tolerance : PositionTrackerConfig.idleTolerance
             self.timer = timer
         } else if !polling, let timer {
             timer.invalidate()

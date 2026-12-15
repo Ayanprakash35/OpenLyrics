@@ -19,6 +19,8 @@ enum CoverCascadeConfig {
     static let lead: TimeInterval = 0.07
     /// How long it takes to move on one word.
     static let travel: TimeInterval = 0.3
+    /// Seconds after a word starts that the camera is still moving fast enough to need every frame.
+    static let settled: TimeInterval = travel - lead + 0.03
     /// It keeps creeping forward while a word is held, by up to this much of a word.
     static let creep = 0.07
     /// How long the shutter stays open, for motion blur, and how many copies draw it.
@@ -30,6 +32,11 @@ enum CoverCascadeConfig {
     static let linger: TimeInterval = 2.5
 
     static let sparks = 46
+    /// Frames a second the page behind the words is drawn at: its light drifts slowly. Sane range:
+    /// 12–30.
+    static let pageRate: Double = 20
+    /// The same when it's only the cover, which hardly moves at all.
+    static let plainPageRate: Double = 2
     /// Seconds one song's cover takes to melt into the next, and the old words to go. Sane ranges:
     /// 0.5–2 and 0.2–0.8.
     static let coverFade: TimeInterval = 1.1
@@ -93,12 +100,18 @@ struct CoverCascadeView: View {
     /// Scales the words, leaving the page filling the screen.
     var zoom: CGFloat = 1
 
+    @Environment(\.displayScale) private var displayScale
+    @State private var wordPictures = CascadeWordPictures()
+
     var body: some View {
         let cover = cover ?? PosterCover.colors(colors.highlight, colors.lyric)
         PosterCard(width: width, height: height) { size in
             ZStack {
                 if let cover {
-                    CoverLayers(cover: cover, film: film, size: size, time: pageTime ?? time, isPlain: isCoverOnly)
+                    // In steps, so the page is drawn again only when it's time for it to be.
+                    let rate = isCoverOnly && film == nil ? CoverCascadeConfig.plainPageRate : CoverCascadeConfig.pageRate
+                    CoverLayers(cover: cover, film: film, size: size, time: ((pageTime ?? time) * rate).rounded(.down) / rate, isPlain: isCoverOnly)
+                        .equatable()
                 } else {
                     Color(hex: 0x12141C)
                 }
@@ -118,21 +131,33 @@ struct CoverCascadeView: View {
     private func words(in size: CGSize) -> some View {
         let position = CoverCascadePath.position(at: time, starts: starts)
         let before = CoverCascadePath.position(at: time - CoverCascadeConfig.shutter, starts: starts)
+        let first = max(0, Int(position.rounded(.down)) - 1)
+        let last = min(entries.count - 1, Int(position.rounded(.down)) + CoverCascadeConfig.queued + 1)
+        let pictures = first <= last ? self.pictures(first...last, in: size) : [:]
         return Canvas { context, _ in
             drawSparks(in: &context, size: size, position: position, before: before)
-            let first = max(0, Int(position.rounded(.down)) - 1)
-            let last = min(entries.count - 1, Int(position.rounded(.down)) + CoverCascadeConfig.queued + 1)
             guard first <= last else { return }
             // Furthest first.
             for index in stride(from: last, through: first, by: -1) {
-                draw(index, in: context, size: size, position: position, before: before)
+                draw(index, pictures: pictures, in: context, size: size, position: position, before: before)
             }
         }
         .frame(width: size.width, height: size.height)
         .allowsHitTesting(false)
     }
 
-    private func draw(_ index: Int, in context: GraphicsContext, size: CGSize, position: Double, before: Double) {
+    /// The words in sight as pictures.
+    private func pictures(_ range: ClosedRange<Int>, in size: CGSize) -> [Int: CascadeWordPicture] {
+        let font = size.width * CoverCascadeConfig.wordSize * zoom
+        var pictures: [Int: CascadeWordPicture] = [:]
+        for index in range {
+            let word = entries[index].word.text
+            pictures[index] = wordPictures.picture(of: word, icon: icons ? CoverCascadeIcons.icon(for: word)?.symbol : nil, font: font, scale: displayScale)
+        }
+        return pictures
+    }
+
+    private func draw(_ index: Int, pictures: [Int: CascadeWordPicture], in context: GraphicsContext, size: CGSize, position: Double, before: Double) {
         // Distance 1 is the sung word's place, 2 the next one's, and so on.
         let distance = Double(index) - position + 1
         // Words on their way in smear half as much as the one flying past.
@@ -145,24 +170,22 @@ struct CoverCascadeView: View {
         guard strength > 0.004 else { return }
 
         let font = size.width * CoverCascadeConfig.wordSize * zoom
-        var text = Text(entries[index].word.text)
-        if icons, let icon = CoverCascadeIcons.icon(for: entries[index].word.text) {
-            text = text + Text(" ") + Text(Image(systemName: icon.symbol)).font(.system(size: font * 0.72, weight: .bold))
-        }
-        let resolved = context.resolve(text.font(.system(size: font, weight: .heavy)).tracking(-font * 0.028).foregroundColor(.white))
-        let natural = resolved.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
+        guard let picture = pictures[index] else { return }
+        let resolved = context.resolve(picture.word), shadow = context.resolve(picture.shadow)
+        let natural = picture.size
         // A long word is set smaller so it fits.
         let fit = min(1, size.width * CoverCascadeConfig.maxWidth * max(1, zoom) / max(1, natural.width))
         let side: CGFloat = index % 2 == 0 ? -1 : 1
 
         /// Draws the word as it is at `distance`.
-        func stamp(_ distance: Double, into layer: GraphicsContext, opacity: Double) {
+        func stamp(_ distance: Double, into layer: GraphicsContext, opacity: Double, shaded: Bool = false) {
             let scale = 1 / CGFloat(distance)
             let center = Self.center(distance: distance, side: side, width: width, size: size, zoom: zoom)
             var copy = layer
             copy.opacity = opacity
             copy.translateBy(x: center.x, y: center.y)
             copy.scaleBy(x: scale * fit, y: scale * fit)
+            if shaded { copy.draw(shadow, at: .zero, anchor: .center) }
             copy.draw(resolved, at: .zero, anchor: .center)
         }
 
@@ -173,9 +196,7 @@ struct CoverCascadeView: View {
         let to = Self.center(distance: near, side: side, width: width, size: size, zoom: zoom)
         let smear = hypot(abs(to.x - from.x) + width / 2 * CGFloat(1 / near - 1 / earlier), to.y - from.y)
         if smear < 1.5 {
-            var layer = context
-            if distance < 2.5 { layer.addFilter(.shadow(color: .black.opacity(0.3), radius: font * 0.06 / CGFloat(distance))) }
-            stamp(distance, into: layer, opacity: strength)
+            stamp(distance, into: context, opacity: strength, shaded: distance < 2.5)
         } else {
             let samples = min(CoverCascadeConfig.samples, max(8, Int(smear / 2)))
             // Copies that all overlap add up to nearly solid.
@@ -245,6 +266,67 @@ struct CoverCascadeView: View {
     }
 }
 
+/// A word drawn once, to be moved and scaled like a photo. Setting its letters again at a slightly
+/// different size 60 times a second was most of this style's work.
+struct CascadeWordPicture {
+    var word: Image
+    /// The word's soft shadow on its own, since words rushing past have none.
+    var shadow: Image
+    /// The word's size, without the margin the pictures have round it.
+    var size: CGSize
+}
+
+/// The last few words' pictures.
+@MainActor
+final class CascadeWordPictures {
+    private struct Key: Hashable {
+        var word: String
+        var icon: String?
+        var font: CGFloat
+        var scale: CGFloat
+    }
+
+    /// Most kept: those in sight and a few to come back to. Sane range: 8–30.
+    static let limit = 14
+
+    private var known: [Key: CascadeWordPicture] = [:]
+    private var order: [Key] = []
+
+    var count: Int { known.count }
+
+    func picture(of word: String, icon: String?, font: CGFloat, scale: CGFloat) -> CascadeWordPicture? {
+        let key = Key(word: word, icon: icon, font: font, scale: scale)
+        if let found = known[key] { return found }
+        guard let made = Self.make(key) else { return nil }
+        known[key] = made
+        order.append(key)
+        if order.count > Self.limit { known[order.removeFirst()] = nil }
+        return made
+    }
+
+    private static func make(_ key: Key) -> CascadeWordPicture? {
+        let font = key.font
+        var text = Text(key.word)
+        if let icon = key.icon {
+            text = text + Text(" ") + Text(Image(systemName: icon)).font(.system(size: font * 0.72, weight: .bold))
+        }
+        let word = text.font(.system(size: font, weight: .heavy)).tracking(-font * 0.028)
+        // Room for what sticks out of the letters' box, and for the shadow.
+        let margin = (font * 0.2).rounded(.up)
+        func draw(_ view: some View, scale: CGFloat) -> (Image, CGSize)? {
+            let renderer = ImageRenderer(content: view.fixedSize().padding(margin))
+            renderer.scale = scale
+            guard let image = renderer.cgImage else { return nil }
+            return (Image(decorative: image, scale: scale).interpolation(.high),
+                    CGSize(width: CGFloat(image.width) / scale - margin * 2, height: CGFloat(image.height) / scale - margin * 2))
+        }
+        // The shadow is all blur: a quarter of the pixels do.
+        guard let (picture, size) = draw(word.foregroundColor(.white), scale: key.scale),
+              let (shadow, _) = draw(word.foregroundColor(.black).opacity(0.3).blur(radius: font * 0.06), scale: key.scale / 2) else { return nil }
+        return CascadeWordPicture(word: picture, shadow: shadow, size: size)
+    }
+}
+
 /// Which words get a picture here: the telling ones. "You", "me", "all" and the like stay plain,
 /// or there'd be a picture on nearly every word. Symbols only: they're white like the words.
 enum CoverCascadeIcons {
@@ -265,7 +347,11 @@ enum CoverCascadeIcons {
 
 /// The cover, and for a moment after it changes the last one underneath, so the page is never
 /// empty: the new cover comes up over the old.
-private struct CoverLayers: View {
+private struct CoverLayers: View, Equatable {
+    nonisolated static func == (left: CoverLayers, right: CoverLayers) -> Bool {
+        left.cover == right.cover && left.film == right.film && left.size == right.size && left.time == right.time && left.isPlain == right.isPlain
+    }
+
     private struct Layer: Identifiable, Equatable {
         var cover: PosterCover
         var film: URL?
@@ -341,6 +427,21 @@ private struct CoverBackdrop: View {
         // Never smaller than the page is tall; on a page taller than it's wide, it still fills.
         let edge = size.height
         ZStack {
+            still(edge)
+            #if os(macOS)
+            if let film {
+                CoverFilm(file: film, time: time, sideFade: size.width > edge ? CoverCascadeConfig.sideFade : 0) { playing = film }
+                    .frame(width: edge, height: edge)
+                    .id(film)
+            }
+            #endif
+            light
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    private func still(_ edge: CGFloat) -> some View {
+        ZStack {
             Image(decorative: cover.soft, scale: 1)
                 .resizable()
                 .interpolation(.high)
@@ -355,22 +456,18 @@ private struct CoverBackdrop: View {
                     .frame(width: width, height: edge)
                     .mask { focus(width: width, height: edge) }
             }
-            #if os(macOS)
-            if let film {
-                CoverFilm(file: film, time: time, sideFade: size.width > edge ? CoverCascadeConfig.sideFade : 0) { playing = film }
-                    .frame(width: edge, height: edge)
-                    .id(film)
-            }
-            #endif
-            Group {
-                strands
-                // A veil so white words read, heavier on a pale cover.
-                Color.black.opacity(cover.veil)
-            }
-            .opacity(isPlain ? 0 : 1)
-            .animation(.easeInOut(duration: CoverCascadeConfig.coverFade), value: isPlain)
         }
-        .frame(width: size.width, height: size.height)
+    }
+
+    /// What lies over the cover while there are words on it.
+    private var light: some View {
+        ZStack {
+            strands
+            // A veil so white words read, heavier on a pale cover.
+            Color.black.opacity(cover.veil)
+        }
+        .opacity(isPlain ? 0 : 1)
+        .animation(.easeInOut(duration: CoverCascadeConfig.coverFade), value: isPlain)
     }
 
     /// Where the cover is in focus: all of it but its side edges and the wandering patch.
@@ -397,7 +494,10 @@ private struct CoverBackdrop: View {
 
     /// Thin glowing strands that bend and drift, bright in the middle and gone at the ends.
     private var strands: some View {
-        Canvas { context, _ in
+        // All blur, so half the size, drawn up to full, looks the same for a quarter of the work.
+        let full = self.size
+        let size = CGSize(width: full.width / 2, height: full.height / 2)
+        return Canvas { context, _ in
             for strand in 0..<3 {
                 let s = Double(strand)
                 func wave(_ period: Double, _ phase: Double) -> Double { sin(2 * .pi * time / period + phase + s * 2.3) }
@@ -423,6 +523,8 @@ private struct CoverBackdrop: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .scaleEffect(2)
+        .frame(width: full.width, height: full.height)
         .allowsHitTesting(false)
     }
 }

@@ -49,26 +49,28 @@ final class FramePace: @unchecked Sendable {
     }
 
     /// The fast window around `time` (song seconds) for words starting at `starts`: the one in
-    /// progress, or else the next one. In song seconds; nil when no word starts ahead.
-    static func window(starts: [TimeInterval], at time: TimeInterval) -> (from: TimeInterval, until: TimeInterval)? {
+    /// progress, or else the next one. Motion begins `lead` before a word and lasts `length` after it
+    /// starts. In song seconds; nil when no word starts ahead.
+    static func window(starts: [TimeInterval], at time: TimeInterval, length: TimeInterval = FramePaceConfig.fastWindow,
+                       lead: TimeInterval = 0) -> (from: TimeInterval, until: TimeInterval)? {
         var low = 0, high = starts.count - 1, last = -1
         while low <= high {
             let middle = (low + high) / 2
-            if starts[middle] <= time { last = middle; low = middle + 1 } else { high = middle - 1 }
+            if starts[middle] - lead <= time { last = middle; low = middle + 1 } else { high = middle - 1 }
         }
-        if last >= 0, time - starts[last] < FramePaceConfig.fastWindow {
+        if last >= 0, time - starts[last] < length {
             // Back-to-back words chain into one window.
-            var until = starts[last] + FramePaceConfig.fastWindow
+            var until = starts[last] + length
             var next = last + 1
-            while next < starts.count, starts[next] <= until {
-                until = starts[next] + FramePaceConfig.fastWindow
+            while next < starts.count, starts[next] - lead <= until {
+                until = starts[next] + length
                 next += 1
             }
             return (time, until)
         }
         guard last + 1 < starts.count else { return nil }
         let next = starts[last + 1]
-        return (next, next + FramePaceConfig.fastWindow)
+        return (next - lead, next + length)
     }
 }
 

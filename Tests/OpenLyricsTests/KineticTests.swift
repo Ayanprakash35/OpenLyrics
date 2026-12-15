@@ -336,6 +336,21 @@ struct FramePaceTests {
         #expect(FramePace.window(starts: [1, 2], at: 10) == nil)
     }
 
+    /// Cascade's camera sets off just before a word and is soon there.
+    @Test func motionThatStartsAheadOfTheWord() throws {
+        func window(_ time: TimeInterval) throws -> (from: TimeInterval, until: TimeInterval) {
+            try #require(FramePace.window(starts: [1, 5, 5.3], at: time, length: 0.25, lead: 0.1))
+        }
+        #expect(try window(2).from == 4.9)
+        #expect(try window(4.95).from == 4.95)
+        #expect(try window(4.95).until == 5.55)
+        #expect(CoverCascadeConfig.settled < FramePaceConfig.fastWindow)
+        // Past it, the camera only creeps.
+        let starts: [TimeInterval] = [1, 5]
+        let after = CoverCascadePath.position(at: 1 + CoverCascadeConfig.settled, starts: starts)
+        #expect(abs(CoverCascadePath.position(at: 1.5, starts: starts) - after) < CoverCascadeConfig.creep)
+    }
+
     @Test func intervals() {
         let pace = FramePace()
         let now = Date()

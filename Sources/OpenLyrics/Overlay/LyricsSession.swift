@@ -42,8 +42,15 @@ final class LyricsSession: ObservableObject {
     /// Synced lyrics, a running clock and playback: there is something to follow along with.
     var hasSyncedLyrics: Bool { lyrics?.isSynced == true }
 
-    /// The track has no vocals, so there are no words to show.
-    var isInstrumental: Bool { lyrics?.kind == .instrumental }
+    /// The lookup is over and there are no words to follow: the track has no vocals, or its lyrics
+    /// weren't found, aren't timed or can't be reached.
+    var isWordless: Bool {
+        switch lookupState {
+        case .idle, .searching: false
+        case .found: !hasSyncedLyrics
+        case .notFound, .unavailable: true
+        }
+    }
 
     /// The page last on screen, so it holds while a new song's lyrics are on their way. Not
     /// published: the overlay writes it as it draws.

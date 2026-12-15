@@ -35,10 +35,25 @@ struct PosterCard<Background: View, Content: View>: View {
             content(size)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .clipShape(RoundedRectangle(cornerRadius: bleed ? 0 : width * PosterConfig.corner, style: .continuous))
-        // One shadow for the card, not one under every word.
-        .compositingGroup()
-        .shadow(color: .black.opacity(bleed ? 0 : 0.35), radius: bleed ? 0 : width * 0.02, y: bleed ? 0 : width * 0.008)
+        .modifier(CardEdge(width: bleed ? nil : width))
+    }
+}
+
+/// A card's rounded corners and shadow. A page that fills the screen has neither, and flattening
+/// it for them would cost a pass over every pixel, every frame.
+private struct CardEdge: ViewModifier {
+    var width: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let width {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: width * PosterConfig.corner, style: .continuous))
+                // One shadow for the card, not one under every word.
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.35), radius: width * 0.02, y: width * 0.008)
+        } else {
+            content.clipped()
+        }
     }
 }
 

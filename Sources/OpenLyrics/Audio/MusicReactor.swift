@@ -16,6 +16,7 @@ final class MusicReactor {
     /// The process tap, where the system has one (typed `AnyObject` for the availability check).
     private let tap: AnyObject?
     private var wanted = false
+    private var lingerTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private var retryAttempt = 0
 
@@ -52,8 +53,27 @@ final class MusicReactor {
         detector.snapshot()
     }
 
+    /// Seconds to keep listening after the lyrics leave the screen, so a pause or a change of song
+    /// doesn't stop and start it. Sane range: 2–30.
+    static let linger: TimeInterval = 6
+
+    /// Listens while there's something on screen to move, and stops soon after: an open tap costs
+    /// power all the while. A screen recording, before macOS 14.2, runs as long as a song is
+    /// loaded instead, since Apple Music stalls each time one starts or stops.
+    func setWanted(_ wanted: Bool, isShowing: Bool) {
+        lingerTask?.cancel()
+        lingerTask = nil
+        guard usesTap, wanted, !isShowing else { return setWanted(wanted) }
+        guard self.wanted else { return }
+        lingerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.linger))
+            guard !Task.isCancelled else { return }
+            self?.setWanted(false)
+        }
+    }
+
     /// Starts or stops listening.
-    func setWanted(_ wanted: Bool) {
+    private func setWanted(_ wanted: Bool) {
         guard wanted != self.wanted else { return }
         self.wanted = wanted
         if wanted {
@@ -72,6 +92,7 @@ final class MusicReactor {
     /// Stops listening for good, waiting until the audio tap is gone: call when quitting.
     func shutdown() {
         wanted = false
+        lingerTask?.cancel()
         retryTask?.cancel()
         if #available(macOS 14.2, *), let tap = tap as? SystemAudioTap { tap.stopAndWait() }
         engine.stop()

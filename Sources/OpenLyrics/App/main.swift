@@ -10,6 +10,7 @@ Diagnostics.runLiveBenchmarkIfRequested()
 Diagnostics.runWindowShotIfRequested()
 Diagnostics.runPosterShotIfRequested()
 Diagnostics.runSongChangeIfRequested()
+Diagnostics.runPowerIfRequested()
 Diagnostics.runBenchmarkIfRequested()
 
 let app = NSApplication.shared

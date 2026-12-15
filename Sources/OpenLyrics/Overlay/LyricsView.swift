@@ -70,20 +70,20 @@ struct LyricsOverlayView: View {
     }
 
     /// A poster's page stays up without words: while the next song's lyrics are looked up, while the
-    /// overlay fades out if there are none, and for an instrumental.
+    /// overlay fades out if there are none, and when only the cover shows.
     private func holds(_ page: LyricsPage) -> Bool {
         page.isCoverOnly || (page.isPoster && !(session.hasSyncedLyrics && session.clock != nil))
     }
 
     /// The page to show for Mix's pick or the chosen style.
     private func page(for pick: StyleMix.Pick) -> LyricsPage {
-        if session.isInstrumental, settings.instrumentalCovers, session.cover != nil, showsCovers { return .cover }
+        if session.isWordless, settings.wordlessCovers, session.cover != nil, showsCovers { return .cover }
         // Between songs, what was up stays up where the next page isn't known yet.
         if !session.hasSyncedLyrics, let shown = session.shownPage, shown.isCoverOnly || (settings.mixEnabled && session.isChangingSong) { return shown }
         return LyricsPage(style: pick.current)
     }
 
-    /// An instrumental's cover fills a screen of its own. Over your windows it only takes the place
+    /// A cover without words fills a screen of its own. Over your windows it only takes the place
     /// of a poster's card: the other styles have no page there to put it on.
     private var showsCovers: Bool {
         postersFill || (settings.mixEnabled ? settings.mixStyles : [settings.style]).contains { $0.kinetic?.category == .posters }
@@ -239,7 +239,8 @@ struct LyricsOverlayView: View {
             pace.setFastWindow(from: now, until: now.addingTimeInterval(until - time))
             return
         }
-        guard let window = FramePace.window(starts: starts, at: time) else {
+        guard let window = FramePace.window(starts: starts, at: time, length: chosen == .cascade ? CoverCascadeConfig.settled : FramePaceConfig.fastWindow,
+                                                   lead: chosen == .cascade ? CoverCascadeConfig.lead : 0) else {
             pace.setFastWindow(from: .distantFuture, until: .distantPast)
             return
         }

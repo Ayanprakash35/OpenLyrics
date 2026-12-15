@@ -187,3 +187,45 @@ struct SettingsTests {
         #expect(abs(settings.syncOffset - 0.2) < 1e-9)
     }
 }
+
+@Suite("Position tracking")
+@MainActor
+struct PositionTrackerTests {
+    /// A player that's always ten seconds in; `length` is what it says the song's length is.
+    private final class Player: NowPlayingQuerying, @unchecked Sendable {
+        var length: TimeInterval?
+        private(set) var asked = 0
+
+        func state(of player: NowPlayingMonitor.Player, mayPrompt: Bool) async -> NowPlayingMonitor.QueryResult { .notRunning }
+        func musicArtwork(expecting trackID: String) async -> NowPlayingMonitor.ArtworkFetch { .unavailable }
+        func position(of player: NowPlayingMonitor.Player) async -> NowPlayingMonitor.PositionResult {
+            asked += 1
+            return .sample(.init(state: .playing, trackID: Diagnostics.demoTrack.id, position: 10, duration: length))
+        }
+    }
+
+    private func settle() async { for _ in 0..<20 { await Task.yield(); try? await Task.sleep(for: .milliseconds(2)) } }
+
+    @Test func asksSeldomWhileNothingShowsAndAtOnceWhenSomethingDoes() async {
+        let player = Player()
+        let tracker = PositionTracker(scripts: player)
+        tracker.setPrecise(false)
+        tracker.follow(Diagnostics.demoTrack, isPlaying: true)
+        await settle()
+        // The lyrics lookup needs the length, so it keeps asking until it has that.
+        #expect(tracker.interval == PositionTrackerConfig.interval)
+        player.length = 200
+        tracker.sampleNow()
+        await settle()
+        #expect(tracker.interval == PositionTrackerConfig.idleInterval)
+
+        let before = player.asked
+        tracker.setPrecise(true)
+        await settle()
+        #expect(tracker.interval == PositionTrackerConfig.interval)
+        #expect(player.asked == before + 1)
+        tracker.follow(Diagnostics.demoTrack, isPlaying: false)
+        #expect(tracker.interval == nil)
+        tracker.stop()
+    }
+}

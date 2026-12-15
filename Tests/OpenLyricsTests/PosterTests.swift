@@ -235,19 +235,20 @@ struct PosterTests {
         #expect(turn.turn(to: marker, at: 60).from == nil)
     }
 
-    /// Whether an instrumental covers the whole surface, with only its cover there to draw.
-    @MainActor private func instrumentalFills(_ style: LyricsPage.Style, _ surface: OverlaySurface, on: Bool = true, cover: Bool = true) throws -> Bool {
+    /// Whether a song without words covers the whole surface, with only its cover there to draw.
+    @MainActor private func wordlessFills(_ style: LyricsPage.Style, _ surface: OverlaySurface, on: Bool = true, cover: Bool = true,
+                                              lookup: LyricsLookup = .found(Lyrics(kind: .instrumental, lines: [], plainText: nil, source: ""))) throws -> Bool {
         let name = "openlyrics-instrumental-test"
         let defaults = try #require(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
         defer { defaults.removePersistentDomain(forName: name) }
         let settings = Settings(defaults: defaults), session = LyricsSession()
         settings.style = style
-        settings.instrumentalCovers = on
+        settings.wordlessCovers = on
         session.begin(Diagnostics.demoTrack)
         if cover { session.cover = .demo }
-        session.setLookup(.found(Lyrics(kind: .instrumental, lines: [], plainText: nil, source: "")))
-        #expect(session.isInstrumental && !session.hasSyncedLyrics)
+        session.setLookup(lookup)
+        #expect(session.isWordless && !session.hasSyncedLyrics)
         let hosting = NSHostingView(rootView: LyricsOverlayView(session: session, settings: settings, surface: surface))
         hosting.frame = NSRect(x: 0, y: 0, width: 800, height: 520)
         hosting.layoutSubtreeIfNeeded()
@@ -257,11 +258,26 @@ struct PosterTests {
         return [(3, 3), (right, 3), (3, bottom), (right, bottom)].allSatisfy { (bitmap.colorAt(x: $0.0, y: $0.1)?.alphaComponent ?? 0) > 0.95 }
     }
 
-    @MainActor @Test func anInstrumentalFillsTheLockScreenWithItsCoverInAnyStyle() throws {
-        #expect(try instrumentalFills(.cascade, .lockScreen))
-        #expect(try instrumentalFills(.stack, .lockScreen))
-        #expect(try !instrumentalFills(.stack, .desktop))
-        #expect(try !instrumentalFills(.stack, .lockScreen, on: false))
-        #expect(try !instrumentalFills(.stack, .lockScreen, cover: false))
+    @MainActor @Test func aSongWithoutWordsFillsTheLockScreenWithItsCoverInAnyStyle() throws {
+        #expect(try wordlessFills(.cascade, .lockScreen))
+        #expect(try wordlessFills(.stack, .lockScreen))
+        #expect(try !wordlessFills(.stack, .desktop))
+        #expect(try !wordlessFills(.stack, .lockScreen, on: false))
+        #expect(try !wordlessFills(.stack, .lockScreen, cover: false))
+        // So does a song nobody has timed lyrics for.
+        #expect(try wordlessFills(.stack, .lockScreen, lookup: .notFound))
+        #expect(try wordlessFills(.cascade, .lockScreen, lookup: .unavailable))
+        #expect(try wordlessFills(.cascade, .lockScreen, lookup: .found(Lyrics(kind: .unsynced, lines: [], plainText: "Words", source: ""))))
+    }
+
+    @MainActor @Test func aWordIsDrawnOnceAndKeptAWhile() throws {
+        let pictures = CascadeWordPictures()
+        let first = try #require(pictures.picture(of: "Lantern", icon: nil, font: 80, scale: 2))
+        #expect(pictures.picture(of: "Lantern", icon: nil, font: 80, scale: 2)?.word == first.word)
+        #expect(first.size.width > first.size.height && first.size.height > 80)
+        let withIcon = try #require(pictures.picture(of: "Lantern", icon: "lightbulb.fill", font: 80, scale: 2))
+        #expect(withIcon.size.width > first.size.width + 40)
+        for number in 0..<CascadeWordPictures.limit { _ = pictures.picture(of: "Word\(number)", icon: nil, font: 20, scale: 1) }
+        #expect(pictures.count == CascadeWordPictures.limit)
     }
 }

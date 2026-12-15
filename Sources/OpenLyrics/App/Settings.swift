@@ -206,8 +206,9 @@ final class Settings: ObservableObject {
     @Published var showTrackName: Bool { didSet { defaults.set(showTrackName, forKey: Key.showTrackName) } }
     /// Cascade plays the album's moving cover when it has one.
     @Published var motionCovers: Bool { didSet { defaults.set(motionCovers, forKey: Key.motionCovers) } }
-    /// A track without vocals shows its album cover, with no words on it; off shows nothing.
-    @Published var instrumentalCovers: Bool { didSet { defaults.set(instrumentalCovers, forKey: Key.instrumentalCovers) } }
+    /// An instrumental, or a song whose lyrics can't be found, shows its album cover with no words
+    /// on it; off shows nothing.
+    @Published var wordlessCovers: Bool { didSet { defaults.set(wordlessCovers, forKey: Key.wordlessCovers) } }
     /// The lock screen's clock, date and name drawn back over a poster that fills the screen.
     @Published var posterChrome: Bool { didSet { defaults.set(posterChrome, forKey: Key.posterChrome) } }
     /// Colors from the album artwork; off uses `customColors`.
@@ -300,7 +301,7 @@ final class Settings: ObservableObject {
         pinnedStyles = (defaults.stringArray(forKey: Key.pinnedStyles) ?? ["stack", "lens", "imessage"]).compactMap(Style.init)
         beatBounce = defaults.bool(forKey: Key.beatBounce)
         showTrackName = defaults.bool(forKey: Key.showTrackName)
-        instrumentalCovers = defaults.object(forKey: Key.instrumentalCovers) as? Bool ?? true
+        wordlessCovers = defaults.object(forKey: Key.wordlessCovers) as? Bool ?? true
         motionCovers = defaults.object(forKey: Key.motionCovers) as? Bool ?? true
         posterChrome = defaults.object(forKey: Key.posterChrome) as? Bool ?? true
         autoColors = defaults.bool(forKey: Key.autoColors)
@@ -390,7 +391,7 @@ final class Settings: ObservableObject {
         static let beatBounce = "beatBounce"
         static let showTrackName = "showTrackName"
         static let posterChrome = "posterChrome"
-        static let instrumentalCovers = "instrumentalCovers"
+        static let wordlessCovers = "instrumentalCovers"
         static let motionCovers = "motionCovers"
         static let autoColors = "autoColors"
         static let colorStyle = "colorStyle"

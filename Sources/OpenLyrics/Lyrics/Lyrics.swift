@@ -40,7 +40,7 @@ struct Lyrics: Codable, Hashable, Sendable {
         case wordSynced
         /// Lines are timed; word timing is estimated within each line.
         case lineSynced
-        /// Text without timing: nothing to follow along with, so the overlay stays hidden.
+        /// Text without timing: nothing to follow along with, so only the cover shows.
         case unsynced
         /// The provider says the track has no vocals.
         case instrumental
