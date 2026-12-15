@@ -478,6 +478,7 @@ struct GalleryView: View {
             Toggle("Clock and name over posters", isOn: $settings.posterChrome)
                 .help("Posters fill the lock screen; this draws its clock, date and your name back on top.")
             Toggle("Keep the screen awake", isOn: $settings.keepAwakeWhenLocked)
+                .help("Keeps your Mac and its display from sleeping while lyrics show on the lock screen. Uses more battery.")
         }
         Section("Desktop") {
             Toggle("Show lyrics while unlocked", isOn: $settings.showOnDesktop)

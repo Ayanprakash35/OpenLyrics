@@ -260,7 +260,8 @@ final class Settings: ObservableObject {
             Key.showOnDesktop: true,
             Key.showOnLockScreen: true,
             Key.showNextLine: true,
-            Key.keepAwakeWhenLocked: true,
+            // A Mac never sleeps while its display is kept on, so only for those who ask for it.
+            Key.keepAwakeWhenLocked: false,
             Key.showIcons: true,
             Key.funEffects: true,
             Key.beatBounce: true,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 — 2026-12-15
+
+- **OpenLyrics no longer keeps your Mac or its display awake.** Keep the screen awake, under Screen,
+  was on unless you turned it off, so lyrics on the lock screen held the display on, and the Mac with
+  it. It's off now unless you turn it on.
+
 ## 0.18.0 — 2026-12-15
 
 - **Much easier on the battery.** With React to the music on, OpenLyrics listened to your Mac's sound

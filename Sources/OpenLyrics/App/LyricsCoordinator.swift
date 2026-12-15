@@ -27,7 +27,7 @@ final class LyricsCoordinator {
     private let logger = Logger(subsystem: "com.openlyrics.app", category: "Coordinator")
     private let monitor: NowPlayingMonitor
     private let tracker: PositionTracker
-    private let service = LyricsService()
+    private let service: LyricsService
     private let screenSession = ScreenSessionMonitor()
     private let screenAwake = ScreenAwake()
     private let reactor = MusicReactor()
@@ -48,10 +48,11 @@ final class LyricsCoordinator {
     /// Main actor, whenever something the status menu shows changes.
     var onChange: (() -> Void)?
 
-    init(settings: Settings) {
+    init(settings: Settings, scripts: any NowPlayingQuerying = NowPlayingScriptRunner(), monitor: NowPlayingMonitor? = nil,
+         service: LyricsService = LyricsService()) {
         self.settings = settings
-        let scripts = NowPlayingScriptRunner()
-        monitor = NowPlayingMonitor(scripts: scripts)
+        self.service = service
+        self.monitor = monitor ?? NowPlayingMonitor(scripts: scripts)
         tracker = PositionTracker(scripts: scripts)
         let reactor = self.reactor
         overlay = OverlayController(session: session, settings: settings, audio: { reactor.snapshot() })
@@ -372,9 +373,12 @@ final class LyricsCoordinator {
         return overlay.visibility.desktop || overlay.visibility.lockScreen || coverIdentity == session.track?.identity
     }
 
+    /// Lyrics, or a page or cover in their place.
+    var hasSomethingToShow: Bool { session.hasSyncedLyrics || holdsPage || showsCover }
+
     private func refreshOverlay() {
         overlay.apply(OverlayController.Conditions(
-            hasLyrics: session.hasSyncedLyrics || holdsPage || showsCover,
+            hasLyrics: hasSomethingToShow,
             isPlaying: session.isPlaying,
             session: screenSession.reasons,
             showOnDesktop: settings.showOnDesktop,

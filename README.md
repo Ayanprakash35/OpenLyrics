@@ -46,7 +46,8 @@ words — *you, love, call, rain, fire, night, angels, pizza…* — get a littl
 colors come from the album cover, and everything bounces gently on the beat.
 
 It's at its best on the **lock screen**: lock your Mac with music playing and the lyrics keep going
-over your wallpaper, with the display kept awake until the song's done.
+over your wallpaper. Your display still dims and your Mac still sleeps as usual, unless you turn on
+**Keep the screen awake**.
 
 - **Twenty-one styles, or a mix** — Kinetic, Scenes, Screens and Posters, previewed live in OpenLyrics' window; Mix switches between your picks as the song plays.
 - **Over 1,400 icon words** — SF Symbols in the album's colors, plus emoji where no symbol fits.
